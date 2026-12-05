@@ -1,0 +1,191 @@
+export const ROLES = ["principal", "admin", "teacher"] as const;
+export type Role = (typeof ROLES)[number];
+
+export const GPS_STATUSES = [
+  "verified",
+  "outside_radius",
+  "low_accuracy",
+  "stale_position",
+  "location_unavailable",
+] as const;
+export type GpsStatus = (typeof GPS_STATUSES)[number];
+
+export const APPROVAL_STATUSES = ["pending", "approved", "rejected", "void"] as const;
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
+
+export type AccountStatus = "active" | "disabled";
+export type EmploymentStatus = "active" | "inactive";
+
+export interface User {
+  user_id: string;
+  auth_user_id: string;
+  email: string;
+  username: string;
+  role: Role;
+  staff_id: string;
+  account_status: AccountStatus;
+  must_change_password: boolean;
+  created_at: string;
+  updated_at: string;
+  last_login_at: string;
+}
+
+export interface Staff {
+  staff_id: string;
+  full_name: string;
+  email: string;
+  username: string;
+  phone: string;
+  job_title: string;
+  role: Role;
+  employment_status: EmploymentStatus;
+  hourly_rate: number;
+  start_date: string;
+  profile_picture_url: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Attendance {
+  attendance_id: string;
+  staff_id: string;
+  attendance_date: string; // YYYY-MM-DD, Vietnam local date
+  clock_in_timestamp: string; // ISO UTC
+  clock_in_latitude: number | null;
+  clock_in_longitude: number | null;
+  clock_in_accuracy: number | null;
+  clock_in_distance: number | null;
+  clock_in_status: GpsStatus | "";
+  clock_out_timestamp: string; // "" while open
+  clock_out_latitude: number | null;
+  clock_out_longitude: number | null;
+  clock_out_accuracy: number | null;
+  clock_out_distance: number | null;
+  clock_out_status: GpsStatus | "";
+  total_working_minutes: number | null;
+  approval_status: ApprovalStatus;
+  source: "self" | "manual";
+  client_request_id: string;
+  clock_out_request_id: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export const ATTENDANCE_ACTIONS = [
+  "clock_in",
+  "clock_out",
+  "correct",
+  "create_manual",
+  "approve",
+  "reject",
+  "void_duplicate",
+] as const;
+export type AttendanceAction = (typeof ATTENDANCE_ACTIONS)[number];
+
+export interface AttendanceAudit {
+  audit_id: string;
+  attendance_id: string;
+  action: AttendanceAction;
+  old_value: string; // JSON
+  new_value: string; // JSON
+  changed_by: string; // user_id or "system"
+  reason: string;
+  timestamp: string;
+}
+
+export interface AdminAudit {
+  audit_id: string;
+  entity_type: "user" | "staff" | "student" | "class" | "settings" | "payroll";
+  entity_id: string;
+  action: string;
+  old_value: string;
+  new_value: string;
+  changed_by: string;
+  reason: string;
+  timestamp: string;
+}
+
+export interface Student {
+  student_id: string;
+  full_name: string;
+  date_of_birth: string;
+  gender: "male" | "female" | "other" | "";
+  class_id: string;
+  parent_name: string;
+  parent_phone: string;
+  parent_email: string;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  enrollment_date: string;
+  status: "active" | "inactive";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SchoolClass {
+  class_id: string;
+  class_name: string;
+  age_group: string;
+  assigned_teacher: string; // staff_id
+  status: "active" | "inactive";
+}
+
+export interface PayrollSummary {
+  payroll_id: string;
+  staff_id: string;
+  period_start: string;
+  period_end: string;
+  approved_minutes: number;
+  pending_records: number;
+  hourly_rate: number;
+  estimated_salary: number;
+  approval_status: "draft" | "final";
+  generated_by: string;
+  generated_at: string;
+}
+
+export interface SchoolSettings {
+  school_name: string;
+  school_latitude: number | null;
+  school_longitude: number | null;
+  attendance_radius_m: number;
+  gps_accuracy_threshold_m: number;
+  max_position_age_s: number;
+  auto_approve_verified: boolean;
+  work_start_time: string; // "HH:MM" or "" (late tracking disabled)
+  late_grace_minutes: number;
+}
+
+export const DEFAULT_SETTINGS: SchoolSettings = {
+  school_name: "English Kindergarten",
+  school_latitude: null,
+  school_longitude: null,
+  attendance_radius_m: 200,
+  gps_accuracy_threshold_m: 100,
+  max_position_age_s: 120,
+  auto_approve_verified: true,
+  work_start_time: "",
+  late_grace_minutes: 5,
+};
+
+/** One GPS reading as reported by the browser. All fields optional: permission may be denied. */
+export interface GpsReading {
+  latitude: number | null;
+  longitude: number | null;
+  accuracy: number | null;
+  /** epoch ms of the position fix, as reported by the browser */
+  positionTimestamp: number | null;
+  /** why location is missing, e.g. "permission_denied" */
+  error?: string;
+}
+
+/** The authenticated actor performing an operation. */
+export interface Actor {
+  user_id: string;
+  staff_id: string;
+  role: Role;
+  email: string;
+  username: string;
+  full_name: string;
+}
