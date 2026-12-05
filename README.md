@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kindergarten School Management System (MVP)
 
-## Getting Started
+A mobile-first school management app for a small English kindergarten in Vietnam:
+staff accounts and roles, GPS-verified teacher clock-in/clock-out, an admin attendance dashboard with
+corrections and an audit trail, working hours and estimated hourly pay, and a basic student directory.
 
-First, run the development server:
+- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4
+- **Data:** Google Sheets (via a repository layer, ready to swap for PostgreSQL)
+- **Auth:** Supabase Auth (passwords, sessions, reset e-mails). No passwords are ever stored in Google Sheets.
+- **Time zone:** timestamps stored in UTC, shown in Vietnam time (Asia/Ho_Chi_Minh)
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+for the step-by-step production setup.
+
+## Try it locally in 2 minutes (no Google or Supabase needed)
 
 ```bash
+npm install
+cp .env.example .env.local     # keeps DATA_BACKEND=memory and AUTH_PROVIDER=local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Demo data is created on first visit (stored in `.data/`, git-ignored).
+All demo accounts use the password **`Demo12345`**:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Username | Role |
+|---|---|
+| `principal` | Principal (full access) |
+| `admin` | Administrator |
+| `lan`, `minhanh`, `sarah`, `hoa` | Teachers |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Tip: open the teacher view on your phone over HTTPS, or in Chrome DevTools with device emulation and a
+custom geolocation (Sensors panel), to try clock-in. The demo school is at 10.7769, 106.7009.
+To reset the demo, stop the server and delete `.data/`.
 
-## Learn More
+## Scripts
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm test` | Unit and service tests (Vitest) |
+| `npm run typecheck` / `npm run lint` | TypeScript and ESLint |
+| `npm run build` / `npm start` | Production build / server |
+| `npm run sheets:init` | Creates the Google Sheets tabs and header rows (safe to re-run) |
+| `npm run create:principal -- --name "…" --username … --email …` | Creates the first principal account |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+src/
+  app/                     pages, server actions and route handlers
+    (auth)/                login, forgot/reset password
+    (staff)/me/            teacher mobile dashboard + history
+    admin/                 overview, attendance, staff, payroll, students, classes, settings
+    api/attendance/export  CSV / Excel export
+    api/cron/keepalive     daily job that keeps the Supabase project awake
+  lib/
+    domain/                pure logic: GPS distance + verdicts, time zone, payroll, permissions
+    services/              business rules + RBAC checks + audit logging
+    repositories/          interfaces, schema, Google Sheets driver, in-memory driver
+    auth/                  auth provider interface: Supabase (prod) and local (dev)
+    validation/            zod schemas for every input
+  proxy.ts                 session refresh + optimistic login redirect
+scripts/                   sheets-init, create-principal
+tests/                     Vitest suites
+```
 
-## Deploy on Vercel
+## Roles
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| | Principal | Administrator | Teacher |
+|---|---|---|---|
+| Clock in/out, own history, change password | ✓ | ✓ | ✓ |
+| Attendance dashboard, corrections, approvals, export | ✓ | ✓ (not their own records) | – |
+| Staff accounts and pay rates | ✓ | ✓ (cannot manage principals) | – |
+| Students, classes, payroll summary, settings | ✓ | ✓ | – |

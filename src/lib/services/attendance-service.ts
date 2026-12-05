@@ -147,6 +147,7 @@ export function attendanceService(repos: Repositories) {
         completedMinutesToday: completedMinutes,
         missingClockOuts: records.filter((r) => isMissingClockOut(r, today)),
         history: records.slice(0, 30),
+        records,
         settings: await repos.settings.get(),
       };
     },

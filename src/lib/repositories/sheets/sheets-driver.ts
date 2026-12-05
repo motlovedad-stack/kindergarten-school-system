@@ -79,7 +79,12 @@ export class SheetsDriver implements TableDriver {
   private mutex = new KeyedMutex();
   private ttl: number;
 
-  constructor(private readonly cfg: SheetsConfig) {
+  constructor(private readonly cfg: SheetsConfig, api?: sheets_v4.Sheets) {
+    this.ttl = cfg.cacheTtlMs ?? 4000;
+    if (api) {
+      this.api = api; // injected in tests
+      return;
+    }
     const auth = new JWT({
       email: cfg.clientEmail,
       key: cfg.privateKey,
@@ -87,7 +92,6 @@ export class SheetsDriver implements TableDriver {
       scopes: ["https://www.googleapis.com/auth/spreadsheets"],
     });
     this.api = sheetsApi({ version: "v4", auth });
-    this.ttl = cfg.cacheTtlMs ?? 4000;
   }
 
   private async load(t: TableSchema, fresh: boolean) {

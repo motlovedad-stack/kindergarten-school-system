@@ -29,7 +29,9 @@ interface DevStore {
 }
 
 function secret(): string {
-  return process.env.AUTH_SECRET || "dev-only-insecure-secret-change-me";
+  const s = process.env.AUTH_SECRET;
+  if (!s && process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET is required");
+  return s || "dev-only-insecure-secret-change-me";
 }
 
 export async function hashPassword(pw: string): Promise<string> {

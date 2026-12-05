@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getRepos } from "./repositories";
 import { getAuthProvider } from "./auth";
 import { sessionMaxAgeSeconds } from "./config";
@@ -15,6 +16,7 @@ import { studentService } from "./services/student-service";
 import { payrollService } from "./services/payroll-service";
 import { settingsService } from "./services/settings-service";
 import { log, errorInfo } from "./logger";
+import { ensureDemoData } from "./demo-seed";
 
 export type SessionState =
   | { status: "anonymous" }
@@ -23,6 +25,8 @@ export type SessionState =
 
 /** Resolves the signed-in user once per request: auth session → Users row → Staff row. */
 export const getSessionState = cache(async (): Promise<SessionState> => {
+  await connection(); // always request-time: never prerender session-dependent pages
+  await ensureDemoData();
   const session = await getAuthProvider().getSession();
   if (!session) return { status: "anonymous" };
   const repos = getRepos();
@@ -79,7 +83,7 @@ export function services() {
   };
 }
 
-export type ActionResult<T = undefined> =
+export type ActionResult<T = unknown> =
   | { ok: true; data?: T; message?: string }
   | { ok: false; error: string; fields?: Record<string, string> };
 

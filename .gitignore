@@ -42,3 +42,5 @@ next-env.d.ts
 
 # local demo data (dev auth hashes, demo db)
 /.data/
+/e2e/screenshots/
+!.env.example

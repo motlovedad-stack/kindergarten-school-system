@@ -1,6 +1,6 @@
 # Kindergarten School Management System — Architecture (MVP)
 
-Status: proposed, implementation in progress. Last updated 2026-12-05.
+Status: MVP implemented. Last updated 2026-12-05.
 
 ## 1. Environment inspected
 
@@ -71,7 +71,7 @@ validates headers on startup and `npm run sheets:init` creates missing tabs/head
 `staff_id, full_name, email, username, phone, job_title, role, employment_status (active|inactive), hourly_rate, start_date, profile_picture_url, created_at, updated_at`
 
 **Attendance** (one row per shift)
-`attendance_id, staff_id, attendance_date, clock_in_timestamp, clock_in_latitude, clock_in_longitude, clock_in_accuracy, clock_in_distance, clock_in_status, clock_out_timestamp, clock_out_latitude, clock_out_longitude, clock_out_accuracy, clock_out_distance, clock_out_status, total_working_minutes, approval_status (pending|approved|rejected|void), source (self|manual), client_request_id, notes, created_at, updated_at`
+`attendance_id, staff_id, attendance_date, clock_in_timestamp, clock_in_latitude, clock_in_longitude, clock_in_accuracy, clock_in_distance, clock_in_status, clock_out_timestamp, clock_out_latitude, clock_out_longitude, clock_out_accuracy, clock_out_distance, clock_out_status, total_working_minutes, approval_status (pending|approved|rejected|void), source (self|manual), client_request_id, clock_out_request_id, notes, created_at, updated_at`
 
 GPS status values: `verified`, `outside_radius`, `low_accuracy`, `stale_position`, `location_unavailable`.
 
@@ -151,3 +151,13 @@ GPS status values: `verified`, `outside_radius`, `low_accuracy`, `stale_position
 7. Working hours + payroll summary
 8. Student + class directory
 9. Tests, security review, docs, deployment guide
+
+## 9. Known limitations (MVP)
+
+- Google Sheets has no transactions. Duplicate clock-ins are prevented by idempotency keys, a per-instance lock
+  and a write-then-verify step; two different server instances racing within the same second could still both
+  write, in which case the later row is automatically voided and audited.
+- Hourly rates have no history: a payroll summary snapshots the rate at generation time.
+- The per-IP login throttle is per server instance; Supabase's own rate limits are the main protection.
+- No offline mode: clock-in needs an internet connection.
+- Profile pictures are URLs only (no upload storage in this version).

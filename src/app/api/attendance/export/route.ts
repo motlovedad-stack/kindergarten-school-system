@@ -1,0 +1,78 @@
+import { NextResponse, type NextRequest } from "next/server";
+import ExcelJS from "exceljs";
+import { requireActor, services } from "@/lib/session";
+import { AuthorizationError } from "@/lib/errors";
+import { addDays, vnDate, vnDateTime } from "@/lib/domain/time";
+import { log, errorInfo } from "@/lib/logger";
+
+const HEADERS = [
+  "Attendance ID", "Staff ID", "Teacher name", "Date", "Clock in (VN)", "Clock out (VN)", "Total minutes", "Total hours",
+  "Clock-in GPS status", "Clock-in distance (m)", "Clock-in accuracy (m)", "Clock-out GPS status", "Clock-out distance (m)",
+  "Clock-out accuracy (m)", "Approval", "Source", "Notes",
+];
+
+/** Neutralises spreadsheet formula injection in exported text cells. */
+function safe(v: string | number | null): string | number {
+  if (v == null) return "";
+  if (typeof v === "number") return v;
+  return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+}
+
+function csvCell(v: string | number) {
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const actor = await requireActor("attendance:manage");
+    const sp = req.nextUrl.searchParams;
+    const today = vnDate();
+    const svc = services();
+    const f = {
+      from: sp.get("from") || addDays(today, -30),
+      to: sp.get("to") || today,
+      staffId: sp.get("staff") || undefined,
+      status: sp.get("status") || undefined,
+      gps: sp.get("gps") || undefined,
+      approval: sp.get("approval") || undefined,
+    };
+    const [rows, staff] = await Promise.all([svc.attendance.list(actor, f), svc.repos.staff.list()]);
+    const name = new Map(staff.map((s) => [s.staff_id, s.full_name]));
+    const data = rows.map((r) => [
+      r.attendance_id, r.staff_id, name.get(r.staff_id) ?? "", r.attendance_date,
+      r.clock_in_timestamp ? vnDateTime(r.clock_in_timestamp) : "", r.clock_out_timestamp ? vnDateTime(r.clock_out_timestamp) : "",
+      r.total_working_minutes ?? "", r.total_working_minutes != null ? Math.round((r.total_working_minutes / 60) * 100) / 100 : "",
+      r.clock_in_status, r.clock_in_distance ?? "", r.clock_in_accuracy ?? "", r.clock_out_status, r.clock_out_distance ?? "",
+      r.clock_out_accuracy ?? "", r.approval_status, r.source, r.notes,
+    ].map(safe));
+    log.info("attendance.export", { by: actor.user_id, rows: rows.length, format: sp.get("format") });
+    const filename = `attendance_${f.from}_${f.to}`;
+
+    if (sp.get("format") === "xlsx") {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("Attendance");
+      ws.addRow(HEADERS).font = { bold: true };
+      data.forEach((d) => ws.addRow(d));
+      ws.columns.forEach((c) => (c.width = 18));
+      ws.views = [{ state: "frozen", ySplit: 1 }];
+      const buf = await wb.xlsx.writeBuffer();
+      return new NextResponse(buf as ArrayBuffer, {
+        headers: {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": `attachment; filename="${filename}.xlsx"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    // UTF-8 BOM so Excel shows Vietnamese characters correctly.
+    const csv = "﻿" + [HEADERS, ...data].map((r) => r.map(csvCell).join(",")).join("\r\n");
+    return new NextResponse(csv, {
+      headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}.csv"`, "Cache-Control": "no-store" },
+    });
+  } catch (e) {
+    if (e instanceof AuthorizationError) return NextResponse.json({ error: e.message }, { status: 403 });
+    log.error("attendance.export_failed", errorInfo(e));
+    return NextResponse.json({ error: "Export failed" }, { status: 500 });
+  }
+}
