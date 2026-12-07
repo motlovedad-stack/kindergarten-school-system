@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -44,6 +45,7 @@ export function ClockPanel({
   completedMinutesToday: number;
   schoolConfigured: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [now, setNow] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -53,10 +55,10 @@ export function ClockPanel({
 
   useEffect(() => {
     const first = setTimeout(() => setNow(Date.now()), 0);
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       clearTimeout(first);
-      clearInterval(t);
+      clearInterval(timer);
     };
   }, []);
 
@@ -78,7 +80,7 @@ export function ClockPanel({
         router.refresh();
       } else if (!res.ok) setError(res.error);
     } catch {
-      setError("Không kết nối được máy chủ. Kiểm tra mạng và thử lại.");
+      setError(t("Không kết nối được máy chủ. Kiểm tra mạng và thử lại."));
     } finally {
       busy.current = false;
       setPhase("idle");
@@ -86,7 +88,7 @@ export function ClockPanel({
   }
 
   const working = !!active;
-  const statusText = working ? `Đang làm từ ${vnTime(active!.clockIn)}` : completedMinutesToday > 0 ? "Đã về" : "Chưa chấm công";
+  const statusText = working ? t("Đang làm từ {time}", { time: vnTime(active!.clockIn) }) : completedMinutesToday > 0 ? t("Đã về") : t("Chưa chấm công");
 
   return (
     <div className="space-y-4">
@@ -96,25 +98,25 @@ export function ClockPanel({
           <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight" suppressHydrationWarning aria-live="off">
             {now ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(now) : "--:--:--"}
           </p>
-          <p className="text-xs text-brand-100">Giờ Việt Nam</p>
+          <p className="text-xs text-brand-100">{t("Giờ Việt Nam")}</p>
         </div>
         <div className="grid grid-cols-2 divide-x divide-slate-100">
           <div className="px-5 py-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Trạng thái</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Trạng thái")}</p>
             <p className={cx("mt-1 flex items-center gap-2 font-semibold", working ? "text-emerald-700" : "text-slate-700")}>
               <span className={cx("h-2.5 w-2.5 rounded-full", working ? "animate-pulse bg-emerald-500" : "bg-slate-300")} />
               {statusText}
             </p>
           </div>
           <div className="px-5 py-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Đã làm hôm nay</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Đã làm hôm nay")}</p>
             <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{formatMinutes(todayTotal)}</p>
           </div>
         </div>
       </Card>
 
       {!schoolConfigured && (
-        <Alert tone="amber">Trường chưa cài đặt vị trí nên chưa kiểm tra được khoảng cách. Chấm công vẫn được lưu.</Alert>
+        <Alert tone="amber">{t("Trường chưa cài đặt vị trí nên chưa kiểm tra được khoảng cách. Chấm công vẫn được lưu.")}</Alert>
       )}
 
       {error && <Alert>{error}</Alert>}
@@ -122,31 +124,31 @@ export function ClockPanel({
       {result && (
         <Card className={cx("p-4", result.gpsStatus === "verified" ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50")} role="status">
           <p className="text-lg font-bold text-slate-900">
-            {result.alreadyRecorded ? "Đã ghi nhận trước đó" : result.kind === "in" ? "Đã chấm công vào ✓" : "Đã chấm công ra ✓"} lúc {vnTime(result.timestamp)}
+            {result.alreadyRecorded ? t("Đã ghi nhận trước đó") : result.kind === "in" ? t("Đã chấm công vào ✓") : t("Đã chấm công ra ✓")} lúc {vnTime(result.timestamp)}
           </p>
           {result.kind === "out" && result.minutes != null && (
-            <p className="mt-1 text-sm text-slate-700">Tổng ca này: <strong>{formatMinutes(result.minutes)}</strong></p>
+            <p className="mt-1 text-sm text-slate-700">{t("Tổng ca này:")} <strong>{formatMinutes(result.minutes)}</strong></p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <GpsBadge status={result.gpsStatus as GpsStatus} />
-            {result.distance != null && <span className="text-slate-600">{formatDistance(result.distance)} từ trường</span>}
+            {result.distance != null && <span className="text-slate-600">{t("{d} từ trường", { d: formatDistance(result.distance) })}</span>}
           </div>
           {result.locationError && LOCATION_HELP[result.locationError] && (
-            <p className="mt-2 text-sm text-amber-900">{LOCATION_HELP[result.locationError]}</p>
+            <p className="mt-2 text-sm text-amber-900">{t(LOCATION_HELP[result.locationError])}</p>
           )}
           {result.gpsStatus !== "verified" && !result.locationError && (
-            <p className="mt-2 text-sm text-amber-900">Đã lưu. Quản trị viên sẽ duyệt bản ghi này{result.reasons.length ? `: ${result.reasons.join("; ")}` : "."}</p>
+            <p className="mt-2 text-sm text-amber-900">{t("Đã lưu. Quản trị viên sẽ duyệt bản ghi này")}{result.reasons.length ? `: ${result.reasons.map((x) => t(x)).join("; ")}` : "."}</p>
           )}
         </Card>
       )}
 
       {phase === "confirm_out" ? (
         <Card className="space-y-3 p-4">
-          <p className="font-semibold text-slate-900">Chấm công ra ngay?</p>
-          <p className="text-sm text-slate-500">Ca này bạn đã làm {formatMinutes(runningMinutes)}.</p>
+          <p className="font-semibold text-slate-900">{t("Chấm công ra ngay?")}</p>
+          <p className="text-sm text-slate-500">{t("Ca này bạn đã làm {d}.", { d: formatMinutes(runningMinutes) })}</p>
           <div className="grid grid-cols-2 gap-3">
-            <button onClick={() => setPhase("idle")} className="rounded-xl border border-slate-300 bg-white py-4 font-semibold text-slate-700">Hủy</button>
-            <button onClick={() => submit("out")} className="rounded-xl bg-rose-600 py-4 font-semibold text-white">Đồng ý, chấm công ra</button>
+            <button onClick={() => setPhase("idle")} className="rounded-xl border border-slate-300 bg-white py-4 font-semibold text-slate-700">{t("Hủy")}</button>
+            <button onClick={() => submit("out")} className="rounded-xl bg-rose-600 py-4 font-semibold text-white">{t("Đồng ý, chấm công ra")}</button>
           </div>
         </Card>
       ) : (
@@ -157,7 +159,7 @@ export function ClockPanel({
             disabled={working || phase !== "idle"}
             className="flex h-20 items-center justify-center gap-3 rounded-2xl bg-brand-600 text-xl font-bold text-white shadow-lg shadow-brand-600/25 transition active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
           >
-            {phase === "locating" && !working ? "Đang lấy vị trí…" : phase === "saving" && !working ? "Đang lưu…" : "Chấm công vào"}
+            {phase === "locating" && !working ? t("Đang lấy vị trí…") : phase === "saving" && !working ? t("Đang lưu…") : t("Chấm công vào")}
           </button>
           <button
             type="button"
@@ -165,14 +167,14 @@ export function ClockPanel({
             disabled={!working || phase !== "idle"}
             className="flex h-20 items-center justify-center gap-3 rounded-2xl bg-rose-600 text-xl font-bold text-white shadow-lg shadow-rose-600/25 transition active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
           >
-            {phase === "locating" && working ? "Đang lấy vị trí…" : phase === "saving" && working ? "Đang lưu…" : "Chấm công ra"}
+            {phase === "locating" && working ? t("Đang lấy vị trí…") : phase === "saving" && working ? t("Đang lưu…") : t("Chấm công ra")}
           </button>
         </div>
       )}
 
       <p className="text-center text-xs text-slate-500">
-        Vị trí chỉ được đọc một lần khi bạn bấm nút, không bao giờ chạy nền.{" "}
-        <Link href="/privacy" className="underline">Tìm hiểu thêm</Link>
+        {t("Vị trí chỉ được đọc một lần khi bạn bấm nút, không bao giờ chạy nền.")}{" "}
+        <Link href="/privacy" className="underline">{t("Tìm hiểu thêm")}</Link>
       </p>
     </div>
   );

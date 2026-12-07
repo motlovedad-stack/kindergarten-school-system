@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { editInvoiceAction, generateInvoicesAction, setInvoicePaidAction } from "@/app/actions/admin";
@@ -11,6 +12,7 @@ const vnd = (n: number) => new Intl.NumberFormat("vi-VN").format(Math.round(n)) 
 export type BillingItem = Invoice & { studentName: string; className: string; parentPhone: string; memo: string; qrUrl: string | null; message: string };
 
 export function GenerateButton({ month, label, missing }: { month: string; label: string; missing: number }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -18,28 +20,34 @@ export function GenerateButton({ month, label, missing }: { month: string; label
     if (busy) return;
     setBusy(true);
     setMsg(null);
-    const res = await generateInvoicesAction(month).catch(() => ({ ok: false as const, error: "Không kết nối được máy chủ." }));
+    const res = await generateInvoicesAction(month).catch(() => ({ ok: false as const, error: t("Không kết nối được máy chủ.") }));
     setBusy(false);
     if (res.ok && res.data) {
       const d = res.data as { created: number; skippedExisting: number; skippedNoClass: string[] };
-      setMsg({ ok: true, text: `Đã tạo ${d.created} hóa đơn mới${d.skippedExisting ? `, bỏ qua ${d.skippedExisting} bé đã có hóa đơn` : ""}${d.skippedNoClass.length ? `. Chưa xếp lớp: ${d.skippedNoClass.join(", ")}` : ""}.` });
+      const parts = [t("Đã tạo {n} hóa đơn mới", { n: d.created })];
+      if (d.skippedExisting) parts.push(t("bỏ qua {n} bé đã có hóa đơn", { n: d.skippedExisting }));
+      let text = parts.join(", ");
+      if (d.skippedNoClass.length) text += ". " + t("Chưa xếp lớp: {names}", { names: d.skippedNoClass.join(", ") });
+      setMsg({ ok: true, text: text + "." });
       router.refresh();
     } else if (!res.ok) setMsg({ ok: false, text: res.error });
   }
   return (
     <div className="flex flex-col items-end gap-2">
-      <Button onClick={run} disabled={busy}>{busy ? "Đang tạo…" : label}</Button>
-      {missing > 0 && !msg && <span className="text-xs text-slate-500">{missing} bé đang học chưa có hóa đơn tháng này</span>}
+      <Button onClick={run} disabled={busy}>{busy ? t("Đang tạo…") : label}</Button>
+      {missing > 0 && !msg && <span className="text-xs text-slate-500">{t("{n} bé đang học chưa có hóa đơn tháng này", { n: missing })}</span>}
       {msg && <span className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-rose-600"}>{msg.text}</span>}
     </div>
   );
 }
 
 function StatusBadge({ i }: { i: BillingItem }) {
-  return i.status === "paid" ? <Badge tone="green">Đã đóng</Badge> : <Badge tone="amber">Chưa đóng</Badge>;
+  const t = useT();
+  return i.status === "paid" ? <Badge tone="green">{t("Đã đóng")}</Badge> : <Badge tone="amber">{t("Chưa đóng")}</Badge>;
 }
 
 export function BillingTable({ items, emptyText }: { items: BillingItem[]; emptyText: string }) {
+  const t = useT();
   const [notice, setNotice] = useState<BillingItem | null>(null);
   const [editing, setEditing] = useState<BillingItem | null>(null);
   if (items.length === 0) return <Card><EmptyState>{emptyText}</EmptyState></Card>;
@@ -49,16 +57,16 @@ export function BillingTable({ items, emptyText }: { items: BillingItem[]; empty
       <Card className="hidden md:block">
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500">
-            <thead><tr><th>Học sinh</th><th>Lớp</th><th className="text-right">Học phí</th><th className="text-right">Tiền ăn</th><th className="text-right">Trừ ăn tháng trước</th><th className="text-right">Tổng phải thu</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <thead><tr><th>{t("Học sinh")}</th><th>{t("Lớp")}</th><th className="text-right">{t("Học phí")}</th><th className="text-right">{t("Tiền ăn")}</th><th className="text-right">{t("Trừ ăn tháng trước")}</th><th className="text-right">{t("Tổng phải thu")}</th><th>{t("Trạng thái")}</th><th>{t("Thao tác")}</th></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id} className="border-t border-slate-100 hover:bg-slate-50">
                   <td className="font-medium">{i.studentName}</td>
                   <td>{i.className}</td>
                   <td className="whitespace-nowrap text-right tabular-nums">{vnd(i.tuition_fee)}</td>
-                  <td className="whitespace-nowrap text-right tabular-nums">{vnd(i.meal_fee_total)}<div className="text-xs text-slate-500">{i.meal_days_standard} ngày</div></td>
-                  <td className="whitespace-nowrap text-right tabular-nums">{i.meal_deduction_amount ? `-${vnd(i.meal_deduction_amount)}` : "0 đ"}<div className="text-xs text-slate-500">({i.prev_month_excused_days} ngày)</div></td>
-                  <td className="whitespace-nowrap text-right font-semibold tabular-nums">{vnd(i.total_amount)}{i.other_fee ? <div className="text-xs font-normal text-slate-500">gồm phụ phí {vnd(i.other_fee)}</div> : null}</td>
+                  <td className="whitespace-nowrap text-right tabular-nums">{vnd(i.meal_fee_total)}<div className="text-xs text-slate-500">{t("{n} ngày", { n: i.meal_days_standard })}</div></td>
+                  <td className="whitespace-nowrap text-right tabular-nums">{i.meal_deduction_amount ? `-${vnd(i.meal_deduction_amount)}` : t("0 đ")}<div className="text-xs text-slate-500">({t("{n} ngày", { n: i.prev_month_excused_days })})</div></td>
+                  <td className="whitespace-nowrap text-right font-semibold tabular-nums">{vnd(i.total_amount)}{i.other_fee ? <div className="text-xs font-normal text-slate-500">{t("gồm phụ phí {v}", { v: vnd(i.other_fee) })}</div> : null}</td>
                   <td><StatusBadge i={i} /></td>
                   <td><Actions i={i} onNotice={() => setNotice(i)} onEdit={() => setEditing(i)} /></td>
                 </tr>
@@ -77,11 +85,11 @@ export function BillingTable({ items, emptyText }: { items: BillingItem[]; empty
                 <StatusBadge i={i} />
               </div>
               <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-                <span className="text-slate-500">Học phí</span><span className="text-right tabular-nums">{vnd(i.tuition_fee)}</span>
-                <span className="text-slate-500">Tiền ăn ({i.meal_days_standard} ngày)</span><span className="text-right tabular-nums">{vnd(i.meal_fee_total)}</span>
-                <span className="text-slate-500">Trừ ăn ({i.prev_month_excused_days} ngày)</span><span className="text-right tabular-nums">-{vnd(i.meal_deduction_amount)}</span>
-                {i.other_fee ? <><span className="text-slate-500">Phụ phí</span><span className="text-right tabular-nums">{vnd(i.other_fee)}</span></> : null}
-                <span className="font-semibold">Tổng phải thu</span><span className="text-right font-bold tabular-nums">{vnd(i.total_amount)}</span>
+                <span className="text-slate-500">{t("Học phí")}</span><span className="text-right tabular-nums">{vnd(i.tuition_fee)}</span>
+                <span className="text-slate-500">{t("Tiền ăn ({n} ngày)", { n: i.meal_days_standard })}</span><span className="text-right tabular-nums">{vnd(i.meal_fee_total)}</span>
+                <span className="text-slate-500">{t("Trừ ăn ({n} ngày)", { n: i.prev_month_excused_days })}</span><span className="text-right tabular-nums">-{vnd(i.meal_deduction_amount)}</span>
+                {i.other_fee ? <><span className="text-slate-500">{t("Phụ phí")}</span><span className="text-right tabular-nums">{vnd(i.other_fee)}</span></> : null}
+                <span className="font-semibold">{t("Tổng phải thu")}</span><span className="text-right font-bold tabular-nums">{vnd(i.total_amount)}</span>
               </div>
               <div className="mt-3"><Actions i={i} onNotice={() => setNotice(i)} onEdit={() => setEditing(i)} /></div>
             </Card>
@@ -95,23 +103,24 @@ export function BillingTable({ items, emptyText }: { items: BillingItem[]; empty
 }
 
 function Actions({ i, onNotice, onEdit }: { i: BillingItem; onNotice: () => void; onEdit: () => void }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   async function toggle() {
     setBusy(true);
     setErr("");
-    const res = await setInvoicePaidAction(i.id, i.status !== "paid").catch(() => ({ ok: false as const, error: "Lỗi kết nối" }));
+    const res = await setInvoicePaidAction(i.id, i.status !== "paid").catch(() => ({ ok: false as const, error: t("Lỗi kết nối") }));
     setBusy(false);
     if (!res.ok) setErr(res.error);
     else router.refresh();
   }
   return (
     <div className="flex flex-wrap gap-1.5">
-      <button onClick={onNotice} className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">Gửi báo phí</button>
-      {i.status !== "paid" && <button onClick={onEdit} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Sửa</button>}
+      <button onClick={onNotice} className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">{t("Gửi báo phí")}</button>
+      {i.status !== "paid" && <button onClick={onEdit} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">{t("Sửa")}</button>}
       <button onClick={toggle} disabled={busy} className={i.status === "paid" ? "rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100" : "rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"}>
-        {busy ? "…" : i.status === "paid" ? "Hoàn tác" : "Đánh dấu Đã đóng"}
+        {busy ? "…" : i.status === "paid" ? t("Hoàn tác") : t("Đánh dấu Đã đóng")}
       </button>
       {err && <span className="w-full text-xs text-rose-600">{err}</span>}
     </div>
@@ -119,12 +128,13 @@ function Actions({ i, onNotice, onEdit }: { i: BillingItem; onNotice: () => void
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const t = useT();
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:max-w-lg sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold">{title}</h2>
-          <button onClick={onClose} className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Đóng">✕</button>
+          <button onClick={onClose} className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label={t("Đóng")}>✕</button>
         </div>
         {children}
       </div>
@@ -133,13 +143,14 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function NoticeModal({ i, onClose }: { i: BillingItem; onClose: () => void }) {
+  const t = useT();
   const [copied, setCopied] = useState("");
   async function copyText() {
     try {
       await navigator.clipboard.writeText(i.message);
-      setCopied("Đã copy tin nhắn ✓");
+      setCopied(t("Đã copy tin nhắn ✓"));
     } catch {
-      setCopied("Không copy được. Hãy chọn và copy thủ công.");
+      setCopied(t("Không copy được. Hãy chọn và copy thủ công."));
     }
   }
   async function copyImage() {
@@ -147,9 +158,9 @@ function NoticeModal({ i, onClose }: { i: BillingItem; onClose: () => void }) {
     try {
       const blob = await (await fetch(i.qrUrl)).blob();
       await navigator.clipboard.write([new ClipboardItem({ [blob.type || "image/png"]: blob })]);
-      setCopied("Đã copy ảnh QR ✓ Dán vào Zalo.");
+      setCopied(t("Đã copy ảnh QR ✓ Dán vào Zalo."));
     } catch {
-      setCopied("Trình duyệt không cho copy ảnh. Hãy bấm \"Tải ảnh QR\" hoặc nhấn giữ vào ảnh để lưu.");
+      setCopied(t("Trình duyệt không cho copy ảnh. Hãy bấm \"Tải ảnh QR\" hoặc nhấn giữ vào ảnh để lưu."));
     }
   }
   async function download() {
@@ -168,29 +179,30 @@ function NoticeModal({ i, onClose }: { i: BillingItem; onClose: () => void }) {
   const phone = i.parentPhone.replace(/[^\d]/g, "");
   const [qrFailed, setQrFailed] = useState(false);
   return (
-    <Modal title={`Báo phí: ${i.studentName}`} onClose={onClose}>
+    <Modal title={t("Báo phí: {name}", { name: i.studentName })} onClose={onClose}>
       {i.qrUrl && qrFailed ? (
-        <div className="mb-3"><Alert tone="amber">Không tải được ảnh mã QR. Kiểm tra kết nối mạng rồi mở lại.</Alert></div>
+        <div className="mb-3"><Alert tone="amber">{t("Không tải được ảnh mã QR. Kiểm tra kết nối mạng rồi mở lại.")}</Alert></div>
       ) : i.qrUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={i.qrUrl} alt={`Mã VietQR ${i.memo}`} onError={() => setQrFailed(true)} className="mx-auto mb-3 w-64 max-w-full rounded-lg border border-slate-200" />
+        <img src={i.qrUrl} alt={`VietQR ${i.memo}`} onError={() => setQrFailed(true)} className="mx-auto mb-3 w-64 max-w-full rounded-lg border border-slate-200" />
       ) : (
-        <div className="mb-3"><Alert tone="amber">Chưa cấu hình ngân hàng trong Cài đặt nên chưa có mã QR.</Alert></div>
+        <div className="mb-3"><Alert tone="amber">{t("Chưa cấu hình ngân hàng trong Cài đặt nên chưa có mã QR.")}</Alert></div>
       )}
-      <p className="mb-1 text-xs text-slate-500">Nội dung chuyển khoản: <strong className="text-slate-800">{i.memo}</strong></p>
+      <p className="mb-1 text-xs text-slate-500">{t("Nội dung chuyển khoản:")} <strong className="text-slate-800">{i.memo}</strong></p>
       <textarea readOnly value={i.message} rows={8} className="field mb-3 text-sm" onFocus={(e) => e.currentTarget.select()} />
       {copied && <div className="mb-3"><Alert tone="green">{copied}</Alert></div>}
       <div className="grid grid-cols-2 gap-2">
-        <Button onClick={copyText}>Copy tin nhắn</Button>
-        <Button variant="secondary" onClick={copyImage} disabled={!i.qrUrl}>Copy ảnh QR</Button>
-        <Button variant="secondary" onClick={download} disabled={!i.qrUrl}>Tải ảnh QR</Button>
-        {phone ? <a href={`https://zalo.me/${phone}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center rounded-lg border border-sky-300 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-700">Mở Zalo phụ huynh</a> : <span />}
+        <Button onClick={copyText}>{t("Copy tin nhắn")}</Button>
+        <Button variant="secondary" onClick={copyImage} disabled={!i.qrUrl}>{t("Copy ảnh QR")}</Button>
+        <Button variant="secondary" onClick={download} disabled={!i.qrUrl}>{t("Tải ảnh QR")}</Button>
+        {phone ? <a href={`https://zalo.me/${phone}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center rounded-lg border border-sky-300 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-700">{t("Mở Zalo phụ huynh")}</a> : <span />}
       </div>
     </Modal>
   );
 }
 
 function EditModal({ i, onClose }: { i: BillingItem; onClose: () => void }) {
+  const t = useT();
   const router = useRouter();
   const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
     const res = await editInvoiceAction(i.id, prev, form);
@@ -202,19 +214,19 @@ function EditModal({ i, onClose }: { i: BillingItem; onClose: () => void }) {
   }, null);
   const fe = state && !state.ok ? state.fields : undefined;
   return (
-    <Modal title={`Sửa hóa đơn: ${i.studentName}`} onClose={onClose}>
+    <Modal title={t("Sửa hóa đơn: {name}", { name: i.studentName })} onClose={onClose}>
       <form action={action} className="space-y-3">
         {state && !state.ok && <Alert>{state.error}</Alert>}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Học phí (đ)" name="tuition_fee" error={fe?.tuition_fee}><input id="tuition_fee" name="tuition_fee" inputMode="numeric" defaultValue={i.tuition_fee} className="field" required /></Field>
-          <Field label="Số ngày ăn" name="meal_days_standard" error={fe?.meal_days_standard}><input id="meal_days_standard" name="meal_days_standard" type="number" min={0} max={31} defaultValue={i.meal_days_standard} className="field" required /></Field>
-          <Field label="Ngày nghỉ có phép tháng trước" name="prev_month_excused_days" error={fe?.prev_month_excused_days}><input id="prev_month_excused_days" name="prev_month_excused_days" type="number" min={0} max={31} defaultValue={i.prev_month_excused_days} className="field" required /></Field>
-          <Field label="Phụ phí (đ)" name="other_fee" error={fe?.other_fee}><input id="other_fee" name="other_fee" inputMode="numeric" defaultValue={i.other_fee} className="field" /></Field>
+          <Field label={t("Học phí (đ)")} name="tuition_fee" error={fe?.tuition_fee}><input id="tuition_fee" name="tuition_fee" inputMode="numeric" defaultValue={i.tuition_fee} className="field" required /></Field>
+          <Field label={t("Số ngày ăn")} name="meal_days_standard" error={fe?.meal_days_standard}><input id="meal_days_standard" name="meal_days_standard" type="number" min={0} max={31} defaultValue={i.meal_days_standard} className="field" required /></Field>
+          <Field label={t("Ngày nghỉ có phép tháng trước")} name="prev_month_excused_days" error={fe?.prev_month_excused_days}><input id="prev_month_excused_days" name="prev_month_excused_days" type="number" min={0} max={31} defaultValue={i.prev_month_excused_days} className="field" required /></Field>
+          <Field label={t("Phụ phí (đ)")} name="other_fee" error={fe?.other_fee}><input id="other_fee" name="other_fee" inputMode="numeric" defaultValue={i.other_fee} className="field" /></Field>
         </div>
-        <Field label="Ghi chú phụ phí" name="other_fee_note"><input id="other_fee_note" name="other_fee_note" defaultValue={i.other_fee_note} className="field" maxLength={200} placeholder="Ví dụ: Đồng phục, học năng khiếu" /></Field>
-        <Field label="Lý do điều chỉnh (lưu vào nhật ký)" name="reason"><input id="reason" name="reason" className="field" maxLength={500} /></Field>
-        <p className="text-xs text-slate-500">Tiền ăn/ngày: {vnd(i.meal_fee_per_day)}. Tổng sẽ được tính lại tự động.</p>
-        <Button disabled={pending} className="w-full">{pending ? "Đang lưu…" : "Lưu"}</Button>
+        <Field label={t("Ghi chú phụ phí")} name="other_fee_note"><input id="other_fee_note" name="other_fee_note" defaultValue={i.other_fee_note} className="field" maxLength={200} placeholder={t("Ví dụ: Đồng phục, học năng khiếu")} /></Field>
+        <Field label={t("Lý do điều chỉnh (lưu vào nhật ký)")} name="reason"><input id="reason" name="reason" className="field" maxLength={500} /></Field>
+        <p className="text-xs text-slate-500">{t("Tiền ăn/ngày: {v}. Tổng sẽ được tính lại tự động.", { v: vnd(i.meal_fee_per_day) })}</p>
+        <Button disabled={pending} className="w-full">{pending ? t("Đang lưu…") : t("Lưu")}</Button>
       </form>
     </Modal>
   );

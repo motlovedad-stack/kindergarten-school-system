@@ -1,12 +1,17 @@
+import { getT } from "@/lib/i18n/server";
 import { requirePageActor, services } from "@/lib/session";
 import { Card, PageHeader, Table, buttonClass, Badge, EmptyState } from "@/components/ui";
 import { formatMinutes, monthStart, vnDate, vnDateTime } from "@/lib/domain/time";
 import { formatVnd } from "@/lib/domain/payroll";
 import { GenerateButton } from "./generate";
 
-export const metadata = { title: "Giờ công & Lương" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Giờ công & Lương") };
+}
 
 export default async function PayrollPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const t = await getT();
   const actor = await requirePageActor("payroll:view");
   const sp = await searchParams;
   const today = vnDate();
@@ -18,19 +23,19 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   try {
     lines = await svc.preview(actor, from, to);
   } catch (e) {
-    error = e instanceof Error ? e.message : "Khoảng ngày không hợp lệ";
+    error = e instanceof Error ? e.message : t("Khoảng ngày không hợp lệ");
   }
   const [overview, history, allStaff] = await Promise.all([svc.hoursOverview(actor), svc.history(actor), services().repos.staff.list()]);
   const totals = lines.reduce((t, l) => ({ approved: t.approved + l.hours.approvedMinutes, total: t.total + l.hours.totalMinutes, pending: t.pending + l.hours.pendingRecords, salary: t.salary + l.estimatedSalary }), { approved: 0, total: 0, pending: 0, salary: 0 });
   const names = new Map(allStaff.map((s) => [s.staff_id, s.full_name]));
   return (
     <>
-      <PageHeader title="Giờ công & Lương" subtitle="Lương ước tính = giờ đã duyệt × lương theo giờ. Chưa tính thuế và bảo hiểm." />
+      <PageHeader title={t("Giờ công & Lương")} subtitle={t("Lương ước tính = giờ đã duyệt × lương theo giờ. Chưa tính thuế và bảo hiểm.")} />
 
       <Card className="mb-6">
-        <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold">Tổng quan giờ công</h2><p className="text-xs text-slate-500">Các ca đã xong (đã duyệt + chờ duyệt). Hôm nay, tuần này (từ thứ Hai) và tháng này.</p></div>
+        <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold">{t("Tổng quan giờ công")}</h2><p className="text-xs text-slate-500">{t("Các ca đã xong (đã duyệt + chờ duyệt). Hôm nay, tuần này (từ thứ Hai) và tháng này.")}</p></div>
         <Table>
-          <thead><tr><th>Nhân sự</th><th>Hôm nay</th><th>Tuần này</th><th>Tháng này</th><th>Đã duyệt (tháng)</th><th>Chờ duyệt</th></tr></thead>
+          <thead><tr><th>{t("Nhân sự")}</th><th>{t("Hôm nay")}</th><th>{t("Tuần này")}</th><th>{t("Tháng này")}</th><th>{t("Đã duyệt (tháng)")}</th><th>{t("Chờ duyệt")}</th></tr></thead>
           <tbody>
             {overview.map((o) => (
               <tr key={o.staff.staff_id}>
@@ -48,31 +53,31 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
 
       <Card className="mb-6">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-4 py-3">
-          <div><h2 className="font-semibold">Bảng lương</h2><p className="text-xs text-slate-500">Chọn kỳ, kiểm tra bản ghi chờ duyệt rồi lưu bảng lương.</p></div>
+          <div><h2 className="font-semibold">{t("Bảng lương")}</h2><p className="text-xs text-slate-500">{t("Chọn kỳ, kiểm tra bản ghi chờ duyệt rồi lưu bảng lương.")}</p></div>
           <form method="get" className="flex flex-wrap items-end gap-2">
-            <label className="text-xs font-medium text-slate-600">Từ ngày<input type="date" name="from" defaultValue={from} className="field mt-1" /></label>
-            <label className="text-xs font-medium text-slate-600">Đến ngày<input type="date" name="to" defaultValue={to} className="field mt-1" /></label>
-            <button className={buttonClass("secondary")}>Tính</button>
+            <label className="text-xs font-medium text-slate-600">{t("Từ ngày")}<input type="date" name="from" defaultValue={from} className="field mt-1" /></label>
+            <label className="text-xs font-medium text-slate-600">{t("Đến ngày")}<input type="date" name="to" defaultValue={to} className="field mt-1" /></label>
+            <button className={buttonClass("secondary")}>{t("Tính")}</button>
           </form>
         </div>
-        {error ? <p className="p-4 text-sm text-rose-600">{error}</p> : lines.length === 0 ? <EmptyState>Không có giờ công trong kỳ này.</EmptyState> : (
+        {error ? <p className="p-4 text-sm text-rose-600">{error}</p> : lines.length === 0 ? <EmptyState>{t("Không có giờ công trong kỳ này.")}</EmptyState> : (
           <>
             <Table>
-              <thead><tr><th>Nhân sự</th><th>Số ngày</th><th>Tổng giờ</th><th>Giờ đã duyệt</th><th>Chờ duyệt</th><th>Lương/giờ</th><th>Lương ước tính</th></tr></thead>
+              <thead><tr><th>{t("Nhân sự")}</th><th>{t("Số ngày")}</th><th>{t("Tổng giờ")}</th><th>{t("Giờ đã duyệt")}</th><th>{t("Chờ duyệt")}</th><th>{t("Lương/giờ")}</th><th>{t("Lương ước tính")}</th></tr></thead>
               <tbody>
                 {lines.map((l) => (
                   <tr key={l.staff.staff_id}>
-                    <td className="font-medium">{l.staff.full_name}{l.staff.employment_status === "inactive" && <span className="ml-1"><Badge>đã nghỉ</Badge></span>}</td>
+                    <td className="font-medium">{l.staff.full_name}{l.staff.employment_status === "inactive" && <span className="ml-1"><Badge>{t("đã nghỉ")}</Badge></span>}</td>
                     <td className="tabular-nums">{l.hours.days}</td>
                     <td className="tabular-nums">{formatMinutes(l.hours.totalMinutes)}</td>
                     <td className="tabular-nums font-semibold text-emerald-700">{formatMinutes(l.hours.approvedMinutes)}</td>
-                    <td>{l.hours.pendingRecords ? <a href={`/admin/attendance?staff=${l.staff.staff_id}&from=${from}&to=${to}&approval=pending`}><Badge tone="amber">{l.hours.pendingRecords} cần duyệt</Badge></a> : "–"}</td>
+                    <td>{l.hours.pendingRecords ? <a href={`/admin/attendance?staff=${l.staff.staff_id}&from=${from}&to=${to}&approval=pending`}><Badge tone="amber">{t("{n} cần duyệt", { n: l.hours.pendingRecords })}</Badge></a> : "–"}</td>
                     <td className="tabular-nums">{formatVnd(l.staff.hourly_rate)}</td>
                     <td className="tabular-nums font-semibold">{formatVnd(l.estimatedSalary)}</td>
                   </tr>
                 ))}
                 <tr className="bg-slate-50 font-semibold">
-                  <td>Tổng</td><td></td>
+                  <td>{t("Tổng")}</td><td></td>
                   <td className="tabular-nums">{formatMinutes(totals.total)}</td>
                   <td className="tabular-nums">{formatMinutes(totals.approved)}</td>
                   <td>{totals.pending || "–"}</td><td></td>
@@ -88,10 +93,10 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       </Card>
 
       <Card>
-        <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold">Bảng lương đã lưu</h2></div>
-        {history.length === 0 ? <EmptyState>Chưa lưu bảng lương nào.</EmptyState> : (
+        <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold">{t("Bảng lương đã lưu")}</h2></div>
+        {history.length === 0 ? <EmptyState>{t("Chưa lưu bảng lương nào.")}</EmptyState> : (
           <Table>
-            <thead><tr><th>Ngày tạo</th><th>Kỳ</th><th>Nhân sự</th><th>Giờ đã duyệt</th><th>Lương/giờ</th><th>Ước tính</th></tr></thead>
+            <thead><tr><th>{t("Ngày tạo")}</th><th>{t("Kỳ")}</th><th>{t("Nhân sự")}</th><th>{t("Giờ đã duyệt")}</th><th>{t("Lương/giờ")}</th><th>{t("Ước tính")}</th></tr></thead>
             <tbody>
               {history.slice(0, 100).map((p) => (
                 <tr key={p.payroll_id}>

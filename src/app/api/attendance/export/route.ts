@@ -4,6 +4,7 @@ import { requireActor, services } from "@/lib/session";
 import { AuthorizationError } from "@/lib/errors";
 import { addDays, vnDate, vnDateTime } from "@/lib/domain/time";
 import { log, errorInfo } from "@/lib/logger";
+import { getT } from "@/lib/i18n/server";
 
 const HEADERS = [
   "Mã chấm công", "Mã nhân sự", "Họ tên", "Ngày", "Giờ vào", "Giờ ra", "Tổng phút", "Tổng giờ",
@@ -26,6 +27,8 @@ function csvCell(v: string | number) {
 export async function GET(req: NextRequest) {
   try {
     const actor = await requireActor("attendance:manage");
+    const t = await getT();
+    const headers = HEADERS.map((h) => t(h));
     const sp = req.nextUrl.searchParams;
     const today = vnDate();
     const svc = services();
@@ -51,8 +54,8 @@ export async function GET(req: NextRequest) {
 
     if (sp.get("format") === "xlsx") {
       const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet("Cham cong");
-      ws.addRow(HEADERS).font = { bold: true };
+      const ws = wb.addWorksheet(t("Chấm công"));
+      ws.addRow(headers).font = { bold: true };
       data.forEach((d) => ws.addRow(d));
       ws.columns.forEach((c) => (c.width = 18));
       ws.views = [{ state: "frozen", ySplit: 1 }];
@@ -66,13 +69,13 @@ export async function GET(req: NextRequest) {
       });
     }
     // UTF-8 BOM so Excel shows Vietnamese characters correctly.
-    const csv = "﻿" + [HEADERS, ...data].map((r) => r.map(csvCell).join(",")).join("\r\n");
+    const csv = "﻿" + [headers, ...data].map((r) => r.map(csvCell).join(",")).join("\r\n");
     return new NextResponse(csv, {
       headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}.csv"`, "Cache-Control": "no-store" },
     });
   } catch (e) {
     if (e instanceof AuthorizationError) return NextResponse.json({ error: e.message }, { status: 403 });
     log.error("attendance.export_failed", errorInfo(e));
-    return NextResponse.json({ error: "Xuất file thất bại" }, { status: 500 });
+    return NextResponse.json({ error: "Export failed" }, { status: 500 });
   }
 }

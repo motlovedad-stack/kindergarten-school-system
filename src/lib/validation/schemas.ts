@@ -1,7 +1,4 @@
 import { z } from "zod";
-
-// Default validation messages in Vietnamese; custom messages below override them.
-z.config(z.locales.vi());
 import { ROLES, STUDENT_ATTENDANCE_STATUSES, STUDENT_STATUSES } from "../domain/types";
 import { ValidationError } from "../errors";
 import { PASSWORD_MIN_LENGTH } from "../auth/types";

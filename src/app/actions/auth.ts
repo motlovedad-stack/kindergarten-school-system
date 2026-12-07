@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getSessionState, requireActor, runAction, services, type ActionResult } from "@/lib/session";
 import { isAdminRole } from "@/lib/domain/permissions";
 import { ensureDemoData } from "@/lib/demo-seed";
+import { getT } from "@/lib/i18n/server";
 
 async function clientKey() {
   const h = await headers();
@@ -16,7 +17,7 @@ export async function loginAction(_prev: ActionResult | null, form: FormData): P
   const identifier = String(form.get("identifier") ?? "");
   const password = String(form.get("password") ?? "");
   const res = await services().account.login(identifier, password, await clientKey());
-  if (!res.ok) return { ok: false, error: res.error };
+  if (!res.ok) return { ok: false, error: (await getT())(res.error) };
   if (res.mustChangePassword) redirect("/account/password?required=1");
   redirect(isAdminRole(res.role) ? "/admin" : "/me");
 }

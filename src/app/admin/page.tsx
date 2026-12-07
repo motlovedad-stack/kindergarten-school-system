@@ -1,3 +1,5 @@
+import { getLang, getT } from "@/lib/i18n/server";
+import { LOCALE } from "@/lib/i18n/core";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePageActor, services } from "@/lib/session";
@@ -7,7 +9,10 @@ import { vnDate, vnLongDate, vnTime } from "@/lib/domain/time";
 import { formatVnd } from "@/lib/domain/payroll";
 import { isOpen } from "@/lib/domain/attendance-rules";
 
-export const metadata = { title: "Tổng quan" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Tổng quan") };
+}
 
 function BlockTitle({ children, href, linkText }: { children: React.ReactNode; href?: string; linkText?: string }) {
   return (
@@ -29,6 +34,7 @@ function Metric({ label, value, sub, tone = "text-slate-900" }: { label: string;
 }
 
 export default async function AdminOverview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const t = await getT();
   const actor = await requirePageActor("student_attendance:take");
   if (!can(actor.role, "billing:manage")) redirect("/admin/student-attendance");
   const sp = await searchParams;
@@ -55,22 +61,22 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Tổng quan" subtitle={vnLongDate()} />
+      <PageHeader title={t("Tổng quan")} subtitle={vnLongDate(new Date(), LOCALE[await getLang()])} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
-          <BlockTitle href="/admin/student-attendance" linkText="Điểm danh">Sĩ số hôm nay</BlockTitle>
+          <BlockTitle href="/admin/student-attendance" linkText={t("Điểm danh")}>{t("Sĩ số hôm nay")}</BlockTitle>
           <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <Metric label="Tổng học sinh" value={head.total} sub="đang học" />
-            <Metric label="Có mặt" value={head.present} tone="text-emerald-700" sub={`${pct}% sĩ số`} />
+            <Metric label={t("Tổng học sinh")} value={head.total} sub={t("đang học")} />
+            <Metric label={t("Có mặt")} value={head.present} tone="text-emerald-700" sub={t("{n}% sĩ số", { n: pct })} />
             <Metric
-              label="Vắng"
+              label={t("Vắng")}
               value={head.excused + head.unexcused}
               tone="text-rose-700"
               sub={
                 <>
-                  {head.excused} có phép / {head.unexcused} không phép
+                  {t("{a} có phép / {b} không phép", { a: head.excused, b: head.unexcused })}
                   {head.absent.length > 0 && (
-                    <> · <Link className="font-medium text-brand-700" href={showAbsent ? "/admin" : "/admin?absent=1#vang"}>{showAbsent ? "Ẩn danh sách" : "Xem danh sách"}</Link></>
+                    <> · <Link className="font-medium text-brand-700" href={showAbsent ? "/admin" : "/admin?absent=1#vang"}>{showAbsent ? t("Ẩn danh sách") : t("Xem danh sách")}</Link></>
                   )}
                 </>
               }
@@ -78,19 +84,19 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
           </div>
           {head.classesPending.length > 0 && (
             <p className="border-t border-slate-100 px-4 py-2 text-xs text-amber-800">
-              Chưa điểm danh: {head.classesPending.map((c) => c.class_name).join(", ")} ({head.notTaken} học sinh)
+              {t("Chưa điểm danh: {classes} ({n} học sinh)", { classes: head.classesPending.map((c) => c.class_name).join(", "), n: head.notTaken })}
             </p>
           )}
           {showAbsent && head.absent.length > 0 && (
             <div id="vang" className="border-t border-slate-100">
               <Table>
-                <thead><tr><th>Học sinh</th><th>Lớp</th><th>Lý do</th><th>Ghi chú</th></tr></thead>
+                <thead><tr><th>{t("Học sinh")}</th><th>{t("Lớp")}</th><th>{t("Lý do")}</th><th>{t("Ghi chú")}</th></tr></thead>
                 <tbody>
                   {head.absent.map((a) => (
                     <tr key={a.student.student_id}>
                       <td className="font-medium">{a.student.full_name}</td>
                       <td>{a.className}</td>
-                      <td>{a.status === "excused_absent" ? <Badge tone="amber">Có phép</Badge> : <Badge tone="red">Không phép</Badge>}</td>
+                      <td>{a.status === "excused_absent" ? <Badge tone="amber">{t("Có phép")}</Badge> : <Badge tone="red">{t("Không phép")}</Badge>}</td>
                       <td className="text-slate-500">{a.note || "–"}</td>
                     </tr>
                   ))}
@@ -101,36 +107,36 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
         </Card>
 
         <Card>
-          <BlockTitle href={`/admin/billing?month=${month}`} linkText="Học phí">Dòng tiền tháng {month.slice(5)}/{month.slice(0, 4)}</BlockTitle>
+          <BlockTitle href={`/admin/billing?month=${month}`} linkText={t("Học phí")}>{t("Dòng tiền tháng {m}", { m: `${month.slice(5)}/${month.slice(0, 4)}` })}</BlockTitle>
           <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <Metric label="Tổng phải thu" value={formatVnd(money.totals.due)} sub={`${money.totals.count} hóa đơn`} />
-            <Metric label="Đã thu" value={formatVnd(money.totals.paid)} tone="text-emerald-700" sub={`${money.totals.paidCount} bé đã đóng`} />
+            <Metric label={t("Tổng phải thu")} value={formatVnd(money.totals.due)} sub={t("{n} hóa đơn", { n: money.totals.count })} />
+            <Metric label={t("Đã thu")} value={formatVnd(money.totals.paid)} tone="text-emerald-700" sub={t("{n} bé đã đóng", { n: money.totals.paidCount })} />
             <Metric
-              label="Còn nợ"
+              label={t("Còn nợ")}
               value={formatVnd(money.totals.outstanding)}
               tone="text-rose-700"
-              sub={<Link className="font-medium text-brand-700" href={`/admin/billing?month=${month}&status=unpaid`}>{money.totals.unpaidCount} bé chưa đóng →</Link>}
+              sub={<Link className="font-medium text-brand-700" href={`/admin/billing?month=${month}&status=unpaid`}>{t("{n} bé chưa đóng", { n: money.totals.unpaidCount })} →</Link>}
             />
           </div>
           {money.totals.count === 0 && (
             <p className="border-t border-slate-100 px-4 py-2 text-xs text-amber-800">
-              Chưa tạo bảng thu phí tháng này. <Link className="font-semibold underline" href={`/admin/billing?month=${month}`}>Tạo ngay</Link>
+              {t("Chưa tạo bảng thu phí tháng này.")} <Link className="font-semibold underline" href={`/admin/billing?month=${month}`}>{t("Tạo ngay")}</Link>
             </p>
           )}
         </Card>
 
         <Card className="xl:col-span-2">
-          <BlockTitle href="/admin/attendance" linkText="Chấm công NV">Nhân sự hôm nay</BlockTitle>
+          <BlockTitle href="/admin/attendance" linkText={t("Chấm công NV")}>{t("Nhân sự hôm nay")}</BlockTitle>
           {staffRows.length === 0 ? (
-            <EmptyState>Chưa có nhân sự.</EmptyState>
+            <EmptyState>{t("Chưa có nhân sự.")}</EmptyState>
           ) : (
             <Table>
-              <thead><tr><th>Nhân sự</th><th>Trạng thái</th><th>Giờ vào</th><th>Giờ ra</th></tr></thead>
+              <thead><tr><th>{t("Nhân sự")}</th><th>{t("Trạng thái")}</th><th>{t("Giờ vào")}</th><th>{t("Giờ ra")}</th></tr></thead>
               <tbody>
                 {staffRows.map(({ s, first, last, working }) => (
                   <tr key={s.staff_id}>
                     <td className="font-medium">{s.full_name}</td>
-                    <td>{working ? <Badge tone="green">Đang làm</Badge> : first ? <Badge tone="blue">Đã về</Badge> : <Badge>Chưa chấm công</Badge>}</td>
+                    <td>{working ? <Badge tone="green">{t("Đang làm")}</Badge> : first ? <Badge tone="blue">{t("Đã về")}</Badge> : <Badge>{t("Chưa chấm công")}</Badge>}</td>
                     <td className="tabular-nums">{first ? vnTime(first.clock_in_timestamp) : "–"}</td>
                     <td className="tabular-nums">{last?.clock_out_timestamp && !working ? vnTime(last.clock_out_timestamp) : "–"}</td>
                   </tr>

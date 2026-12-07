@@ -1,20 +1,25 @@
+"use client";
+
+import { useT } from "./i18n";
 import { Badge } from "./ui";
 import type { ApprovalStatus, GpsStatus } from "@/lib/domain/types";
 import { GPS_STATUS_LABEL } from "@/lib/domain/geo";
 
 export function GpsBadge({ status, distance }: { status: GpsStatus | ""; distance?: number | null }) {
-  if (!status) return <Badge>Thủ công</Badge>;
+  const t = useT();
+  if (!status) return <Badge>{t("Thủ công")}</Badge>;
   const tone = status === "verified" ? "green" : status === "location_unavailable" ? "red" : "amber";
   return (
     <Badge tone={tone}>
-      {GPS_STATUS_LABEL[status]}
+      {t(GPS_STATUS_LABEL[status])}
       {distance != null ? ` · ${formatDistance(distance)}` : ""}
     </Badge>
   );
 }
 
 export function ApprovalBadge({ status }: { status: ApprovalStatus }) {
-  const map = { approved: ["green", "Đã duyệt"], pending: ["amber", "Chờ duyệt"], rejected: ["red", "Từ chối"], void: ["slate", "Hủy (trùng)"] } as const;
+  const t = useT();
+  const map = { approved: ["green", t("Đã duyệt")], pending: ["amber", t("Chờ duyệt")], rejected: ["red", t("Từ chối")], void: ["slate", t("Hủy (trùng)")] } as const;
   const [tone, label] = map[status];
   return <Badge tone={tone}>{label}</Badge>;
 }

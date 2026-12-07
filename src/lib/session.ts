@@ -19,6 +19,8 @@ import { studentAttendanceService } from "./services/student-attendance-service"
 import { billingService } from "./services/billing-service";
 import { log, errorInfo } from "./logger";
 import { ensureDemoData } from "./demo-seed";
+import { getLang } from "./i18n/server";
+import { makeT } from "./i18n/core";
 
 export type SessionState =
   | { status: "anonymous" }
@@ -93,6 +95,13 @@ export type ActionResult<T = unknown> =
 
 /** Converts thrown errors into a safe result for the UI. Unknown errors are logged, never shown. */
 export async function runAction<T>(name: string, fn: () => Promise<T>, message?: string): Promise<ActionResult<T>> {
+  const res = await runActionRaw(name, fn, message);
+  const t = makeT(await getLang());
+  if (res.ok) return res.message ? { ...res, message: t(res.message) } : res;
+  return { ...res, error: t(res.error), fields: res.fields && Object.fromEntries(Object.entries(res.fields).map(([k, v]) => [k, t(v)])) };
+}
+
+async function runActionRaw<T>(name: string, fn: () => Promise<T>, message?: string): Promise<ActionResult<T>> {
   try {
     const data = await fn();
     return { ok: true, data, message };

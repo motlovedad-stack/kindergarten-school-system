@@ -1,3 +1,5 @@
+import { getLang, getT } from "@/lib/i18n/server";
+import { LOCALE } from "@/lib/i18n/core";
 import { requirePageActor, services } from "@/lib/session";
 import { ClockPanel } from "./clock-panel";
 import { Card } from "@/components/ui";
@@ -5,9 +7,14 @@ import { ApprovalBadge, GpsBadge } from "@/components/status";
 import { formatMinutes, vnLongDate, vnTime } from "@/lib/domain/time";
 import Link from "next/link";
 
-export const metadata = { title: "Hôm nay" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Hôm nay") };
+}
 
 export default async function TeacherDashboard() {
+  const t = await getT();
+  const locale = LOCALE[await getLang()];
   const actor = await requirePageActor("attendance:self");
   const d = await services().attendance.myDashboard(actor);
   const initials = actor.full_name.split(" ").filter(Boolean).slice(-2).map((p) => p[0]).join("").toUpperCase();
@@ -22,18 +29,18 @@ export default async function TeacherDashboard() {
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-100 font-bold text-brand-800">{initials}</div>
         )}
         <div>
-          <p className="text-sm text-slate-500">Xin chào,</p>
+          <p className="text-sm text-slate-500">{t("Xin chào,")}</p>
           <p className="text-lg font-bold leading-tight text-slate-900">{actor.full_name}</p>
         </div>
       </div>
 
       <Link href="/admin/student-attendance" className="flex items-center justify-between rounded-2xl border border-brand-200 bg-brand-50 px-4 py-4 font-semibold text-brand-800 shadow-sm active:scale-[0.99]">
-        <span className="flex items-center gap-3"><span className="text-2xl" aria-hidden>✅</span>Điểm danh học sinh</span>
+        <span className="flex items-center gap-3"><span className="text-2xl" aria-hidden>✅</span>{t("Điểm danh học sinh")}</span>
         <span aria-hidden>→</span>
       </Link>
 
       <ClockPanel
-        todayLabel={vnLongDate()}
+        todayLabel={vnLongDate(new Date(), LOCALE[await getLang()])}
         active={d.active ? { clockIn: d.active.clock_in_timestamp, gpsStatus: d.active.clock_in_status } : null}
         completedMinutesToday={d.completedMinutesToday}
         schoolConfigured={d.settings.school_latitude != null}
@@ -41,24 +48,23 @@ export default async function TeacherDashboard() {
 
       {d.missingClockOuts.length > 0 && (
         <Card className="border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Bạn quên chấm công ra ngày {d.missingClockOuts.map((r) => r.attendance_date).join(", ")}. Vui lòng báo giờ về cho quản trị viên
-          để điều chỉnh.
+          {t("Bạn quên chấm công ra ngày {dates}. Vui lòng báo giờ về cho quản trị viên để điều chỉnh.", { dates: d.missingClockOuts.map((r) => r.attendance_date).join(", ") })}
         </Card>
       )}
 
       <Card>
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-          <h2 className="font-semibold">Chấm công gần đây</h2>
-          <Link href="/me/history" className="text-sm font-medium text-brand-700">Xem tất cả</Link>
+          <h2 className="font-semibold">{t("Chấm công gần đây")}</h2>
+          <Link href="/me/history" className="text-sm font-medium text-brand-700">{t("Xem tất cả")}</Link>
         </div>
         {d.history.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-slate-500">Chưa có dữ liệu chấm công.</p>
+          <p className="px-4 py-6 text-center text-sm text-slate-500">{t("Chưa có dữ liệu chấm công.")}</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {d.history.slice(0, 7).map((r) => (
               <li key={r.attendance_id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-slate-900">{vnLongDate(r.clock_in_timestamp)}</p>
+                  <p className="text-sm font-medium text-slate-900">{vnLongDate(r.clock_in_timestamp, locale)}</p>
                   <p className="text-xs text-slate-500">
                     {vnTime(r.clock_in_timestamp)} – {r.clock_out_timestamp ? vnTime(r.clock_out_timestamp) : "…"}
                   </p>

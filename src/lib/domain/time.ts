@@ -27,8 +27,8 @@ export function vnDateTime(instant: Date | string | number): string {
 }
 
 /** Human date like "Thứ Hai, 07/12/2026" in Vietnam time. */
-export function vnLongDate(instant: Date | string | number = new Date()): string {
-  return new Intl.DateTimeFormat("vi-VN", {
+export function vnLongDate(instant: Date | string | number = new Date(), locale = "vi-VN"): string {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: SCHOOL_TIME_ZONE,
     weekday: "long",
     day: "2-digit",
