@@ -10,7 +10,7 @@ export async function createStaffAction(_prev: unknown, form: FormData) {
     const actor = await requireActor("staff:manage");
     const s = await services().staff.create(actor, formObj(form));
     return s.staff_id;
-  }, "Staff member and login account created. Share the username and temporary password with them in person.");
+  }, "Đã tạo nhân sự và tài khoản. Hãy đưa tên đăng nhập và mật khẩu tạm trực tiếp cho họ.");
 }
 
 export async function updateStaffAction(id: string, _prev: unknown, form: FormData) {
@@ -18,7 +18,7 @@ export async function updateStaffAction(id: string, _prev: unknown, form: FormDa
     const actor = await requireActor("staff:manage");
     await services().staff.update(actor, id, formObj(form), String(form.get("reason") ?? "").slice(0, 500));
     refresh();
-  }, "Saved.");
+  }, "Đã lưu.");
 }
 
 export async function setStaffActiveAction(id: string, active: boolean, _prev: unknown, form: FormData) {
@@ -26,14 +26,14 @@ export async function setStaffActiveAction(id: string, active: boolean, _prev: u
     const actor = await requireActor("staff:manage");
     await services().staff.setActive(actor, id, active, String(form.get("reason") ?? "").slice(0, 500));
     refresh();
-  }, active ? "Staff member reactivated." : "Staff member deactivated. Their history is kept.");
+  }, active ? "Đã kích hoạt lại nhân sự." : "Đã cho nghỉ việc. Lịch sử vẫn được giữ.");
 }
 
 export async function adminResetPasswordAction(id: string, _prev: unknown, form: FormData) {
   return runAction("admin_reset_password", async () => {
     const actor = await requireActor("staff:manage");
     await services().staff.adminResetPassword(actor, id, String(form.get("password") ?? ""));
-  }, "Temporary password set. They will be asked to change it when they sign in.");
+  }, "Đã đặt mật khẩu tạm. Họ sẽ phải đổi khi đăng nhập.");
 }
 
 export async function saveStudentAction(id: string | null, _prev: unknown, form: FormData) {
@@ -43,7 +43,7 @@ export async function saveStudentAction(id: string | null, _prev: unknown, form:
     const s = id ? await svc.update(actor, id, formObj(form)) : await svc.create(actor, formObj(form));
     refresh();
     return s.student_id;
-  }, "Student saved.");
+  }, "Đã lưu học sinh.");
 }
 
 export async function saveClassAction(id: string | null, _prev: unknown, form: FormData) {
@@ -51,7 +51,7 @@ export async function saveClassAction(id: string | null, _prev: unknown, form: F
     const actor = await requireActor("students:manage");
     await services().students.saveClass(actor, id, formObj(form));
     refresh();
-  }, "Class saved.");
+  }, "Đã lưu lớp.");
 }
 
 export async function saveSettingsAction(_prev: unknown, form: FormData) {
@@ -61,7 +61,7 @@ export async function saveSettingsAction(_prev: unknown, form: FormData) {
     data.auto_approve_verified = form.get("auto_approve_verified") === "on" ? "true" : "false";
     await services().settings.update(actor, data, String(form.get("reason") ?? "").slice(0, 500));
     refresh();
-  }, "Settings saved.");
+  }, "Đã lưu cài đặt.");
 }
 
 export async function generatePayrollAction(_prev: unknown, form: FormData) {
@@ -70,5 +70,39 @@ export async function generatePayrollAction(_prev: unknown, form: FormData) {
     const rows = await services().payroll.generate(actor, String(form.get("from") ?? ""), String(form.get("to") ?? ""));
     refresh();
     return rows.length;
-  }, "Payroll summary saved to the Payroll_Summary sheet.");
+  }, "Đã lưu bảng lương vào sheet Payroll_Summary.");
+}
+
+export async function saveStudentAttendanceAction(payload: unknown) {
+  return runAction("save_student_attendance", async () => {
+    const actor = await requireActor("student_attendance:take");
+    const res = await services().studentAttendance.save(actor, payload);
+    refresh();
+    return res;
+  }, "Đã lưu điểm danh.");
+}
+
+export async function generateInvoicesAction(month: string) {
+  return runAction("generate_invoices", async () => {
+    const actor = await requireActor("billing:manage");
+    const res = await services().billing.generate(actor, month);
+    refresh();
+    return res;
+  });
+}
+
+export async function editInvoiceAction(id: string, _prev: unknown, form: FormData) {
+  return runAction("edit_invoice", async () => {
+    const actor = await requireActor("billing:manage");
+    await services().billing.edit(actor, id, formObj(form));
+    refresh();
+  }, "Đã cập nhật hóa đơn.");
+}
+
+export async function setInvoicePaidAction(id: string, paid: boolean) {
+  return runAction("set_invoice_paid", async () => {
+    const actor = await requireActor("billing:manage");
+    await services().billing.setPaid(actor, id, paid);
+    refresh();
+  }, paid ? "Đã đánh dấu đã đóng." : "Đã chuyển về chưa đóng.");
 }

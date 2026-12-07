@@ -1,90 +1,143 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requirePageActor, services } from "@/lib/session";
-import { Card, PageHeader, Table, EmptyState, LinkButton, Badge } from "@/components/ui";
-import { GpsBadge } from "@/components/status";
-import { formatMinutes, vnLongDate, vnTime } from "@/lib/domain/time";
+import { can } from "@/lib/domain/permissions";
+import { Card, PageHeader, Table, Badge, EmptyState } from "@/components/ui";
+import { vnDate, vnLongDate, vnTime } from "@/lib/domain/time";
+import { formatVnd } from "@/lib/domain/payroll";
 import { isOpen } from "@/lib/domain/attendance-rules";
 
-export const metadata = { title: "Overview" };
+export const metadata = { title: "Tổng quan" };
 
-function Stat({ label, value, tone = "slate", href }: { label: string; value: number | string; tone?: "slate" | "green" | "amber" | "red" | "blue"; href?: string }) {
-  const color = { slate: "text-slate-900", green: "text-emerald-700", amber: "text-amber-700", red: "text-rose-700", blue: "text-sky-700" }[tone];
-  const body = (
-    <Card className="h-full p-4 transition hover:border-brand-200">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-2 text-3xl font-bold tabular-nums ${color}`}>{value}</p>
-    </Card>
+function BlockTitle({ children, href, linkText }: { children: React.ReactNode; href?: string; linkText?: string }) {
+  return (
+    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+      <h2 className="font-semibold">{children}</h2>
+      {href && <Link href={href} className="text-sm font-medium text-brand-700">{linkText}</Link>}
+    </div>
   );
-  return href ? <Link href={href}>{body}</Link> : body;
 }
 
-export default async function AdminOverview() {
-  const actor = await requirePageActor("attendance:manage");
-  const o = await services().attendance.todayOverview(actor);
-  const name = new Map(o.staff.map((s) => [s.staff_id, s.full_name]));
-  const review = [...o.missingClockOuts, ...o.pendingReview.filter((r) => !o.missingClockOuts.includes(r))]
-    .sort((a, b) => b.attendance_date.localeCompare(a.attendance_date))
-    .slice(0, 10);
+function Metric({ label, value, sub, tone = "text-slate-900" }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: string }) {
+  return (
+    <div className="p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+      <p className={`mt-1 text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
+      {sub && <div className="mt-0.5 text-xs text-slate-500">{sub}</div>}
+    </div>
+  );
+}
+
+export default async function AdminOverview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const actor = await requirePageActor("student_attendance:take");
+  if (!can(actor.role, "billing:manage")) redirect("/admin/student-attendance");
+  const sp = await searchParams;
+  const today = vnDate();
+  const month = today.slice(0, 7);
+  const svc = services();
+  const [head, money, staff] = await Promise.all([
+    svc.studentAttendance.dailySummary(actor, today),
+    svc.billing.list(actor, { month }),
+    svc.attendance.todayOverview(actor),
+  ]);
+  const pct = head.total ? Math.round((head.present / head.total) * 100) : 0;
+  const showAbsent = sp.absent === "1";
+  const byStaff = new Map<string, typeof staff.todays>();
+  for (const r of staff.todays) byStaff.set(r.staff_id, [...(byStaff.get(r.staff_id) ?? []), r]);
+  const staffRows = staff.staff
+    .filter((s) => s.employment_status === "active")
+    .map((s) => {
+      const rs = (byStaff.get(s.staff_id) ?? []).sort((a, b) => a.clock_in_timestamp.localeCompare(b.clock_in_timestamp));
+      const last = rs[rs.length - 1];
+      return { s, first: rs[0], last, working: rs.some(isOpen) };
+    })
+    .sort((a, b) => a.s.full_name.localeCompare(b.s.full_name, "vi"));
+
   return (
     <>
-      <PageHeader title="Today's attendance" subtitle={vnLongDate()} actions={<LinkButton href="/admin/attendance" variant="secondary">All attendance</LinkButton>} />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-        <Stat label="Active staff" value={o.total} />
-        <Stat label="Working now" value={o.working.length} tone="green" />
-        <Stat label="Not clocked in" value={o.notIn.length} tone="slate" />
-        <Stat label="Clocked out" value={o.clockedOut.length} tone="blue" />
-        <Stat label="Late arrivals" value={o.late ? o.late.length : "–"} tone="amber" href={o.late ? undefined : "/admin/settings"} />
-        <Stat label="Missing clock-outs" value={o.missingClockOuts.length} tone="red" href="/admin/attendance?status=missing_clock_out" />
-        <Stat label="GPS exceptions" value={o.gpsExceptions.length} tone="amber" href="/admin/attendance?gps=flagged&approval=pending" />
-      </div>
-      {!o.late && <p className="mt-2 text-xs text-slate-500">Late arrivals are counted once a work start time is set in Settings.</p>}
-
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+      <PageHeader title="Tổng quan" subtitle={vnLongDate()} />
+      <div className="grid gap-6 xl:grid-cols-2">
         <Card>
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <h2 className="font-semibold">Needs review</h2>
-            <Link href="/admin/attendance?approval=pending" className="text-sm font-medium text-brand-700">See all</Link>
+          <BlockTitle href="/admin/student-attendance" linkText="Điểm danh">Sĩ số hôm nay</BlockTitle>
+          <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <Metric label="Tổng học sinh" value={head.total} sub="đang học" />
+            <Metric label="Có mặt" value={head.present} tone="text-emerald-700" sub={`${pct}% sĩ số`} />
+            <Metric
+              label="Vắng"
+              value={head.excused + head.unexcused}
+              tone="text-rose-700"
+              sub={
+                <>
+                  {head.excused} có phép / {head.unexcused} không phép
+                  {head.absent.length > 0 && (
+                    <> · <Link className="font-medium text-brand-700" href={showAbsent ? "/admin" : "/admin?absent=1#vang"}>{showAbsent ? "Ẩn danh sách" : "Xem danh sách"}</Link></>
+                  )}
+                </>
+              }
+            />
           </div>
-          {review.length === 0 ? (
-            <EmptyState>Nothing to review. 🎉</EmptyState>
+          {head.classesPending.length > 0 && (
+            <p className="border-t border-slate-100 px-4 py-2 text-xs text-amber-800">
+              Chưa điểm danh: {head.classesPending.map((c) => c.class_name).join(", ")} ({head.notTaken} học sinh)
+            </p>
+          )}
+          {showAbsent && head.absent.length > 0 && (
+            <div id="vang" className="border-t border-slate-100">
+              <Table>
+                <thead><tr><th>Học sinh</th><th>Lớp</th><th>Lý do</th><th>Ghi chú</th></tr></thead>
+                <tbody>
+                  {head.absent.map((a) => (
+                    <tr key={a.student.student_id}>
+                      <td className="font-medium">{a.student.full_name}</td>
+                      <td>{a.className}</td>
+                      <td>{a.status === "excused_absent" ? <Badge tone="amber">Có phép</Badge> : <Badge tone="red">Không phép</Badge>}</td>
+                      <td className="text-slate-500">{a.note || "–"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <BlockTitle href={`/admin/billing?month=${month}`} linkText="Học phí">Dòng tiền tháng {month.slice(5)}/{month.slice(0, 4)}</BlockTitle>
+          <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <Metric label="Tổng phải thu" value={formatVnd(money.totals.due)} sub={`${money.totals.count} hóa đơn`} />
+            <Metric label="Đã thu" value={formatVnd(money.totals.paid)} tone="text-emerald-700" sub={`${money.totals.paidCount} bé đã đóng`} />
+            <Metric
+              label="Còn nợ"
+              value={formatVnd(money.totals.outstanding)}
+              tone="text-rose-700"
+              sub={<Link className="font-medium text-brand-700" href={`/admin/billing?month=${month}&status=unpaid`}>{money.totals.unpaidCount} bé chưa đóng →</Link>}
+            />
+          </div>
+          {money.totals.count === 0 && (
+            <p className="border-t border-slate-100 px-4 py-2 text-xs text-amber-800">
+              Chưa tạo bảng thu phí tháng này. <Link className="font-semibold underline" href={`/admin/billing?month=${month}`}>Tạo ngay</Link>
+            </p>
+          )}
+        </Card>
+
+        <Card className="xl:col-span-2">
+          <BlockTitle href="/admin/attendance" linkText="Chấm công NV">Nhân sự hôm nay</BlockTitle>
+          {staffRows.length === 0 ? (
+            <EmptyState>Chưa có nhân sự.</EmptyState>
           ) : (
             <Table>
-              <thead><tr><th>Staff</th><th>Date</th><th>Issue</th><th></th></tr></thead>
+              <thead><tr><th>Nhân sự</th><th>Trạng thái</th><th>Giờ vào</th><th>Giờ ra</th></tr></thead>
               <tbody>
-                {review.map((r) => (
-                  <tr key={r.attendance_id}>
-                    <td className="font-medium">{name.get(r.staff_id) ?? r.staff_id}</td>
-                    <td className="whitespace-nowrap">{r.attendance_date}</td>
-                    <td>{isOpen(r) ? <Badge tone="red">Missing clock-out</Badge> : <div className="flex flex-wrap gap-1"><GpsBadge status={r.clock_in_status} /><GpsBadge status={r.clock_out_status} /></div>}</td>
-                    <td className="text-right"><Link href={`/admin/attendance/${r.attendance_id}`} className="font-medium text-brand-700">Review</Link></td>
+                {staffRows.map(({ s, first, last, working }) => (
+                  <tr key={s.staff_id}>
+                    <td className="font-medium">{s.full_name}</td>
+                    <td>{working ? <Badge tone="green">Đang làm</Badge> : first ? <Badge tone="blue">Đã về</Badge> : <Badge>Chưa chấm công</Badge>}</td>
+                    <td className="tabular-nums">{first ? vnTime(first.clock_in_timestamp) : "–"}</td>
+                    <td className="tabular-nums">{last?.clock_out_timestamp && !working ? vnTime(last.clock_out_timestamp) : "–"}</td>
                   </tr>
                 ))}
               </tbody>
             </Table>
           )}
-        </Card>
-
-        <Card>
-          <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold">Today</h2></div>
-          <Table>
-            <thead><tr><th>Staff</th><th>In</th><th>Out</th><th>Hours</th><th>GPS</th></tr></thead>
-            <tbody>
-              {o.todays.map((r) => (
-                <tr key={r.attendance_id}>
-                  <td className="font-medium"><Link href={`/admin/attendance/${r.attendance_id}`} className="hover:underline">{name.get(r.staff_id)}</Link></td>
-                  <td className="tabular-nums">{vnTime(r.clock_in_timestamp)}</td>
-                  <td className="tabular-nums">{r.clock_out_timestamp ? vnTime(r.clock_out_timestamp) : <Badge tone="green">Working</Badge>}</td>
-                  <td className="tabular-nums">{formatMinutes(r.total_working_minutes)}</td>
-                  <td><GpsBadge status={r.clock_in_status} distance={r.clock_in_distance} /></td>
-                </tr>
-              ))}
-              {o.notIn.map((s) => (
-                <tr key={s.staff_id} className="text-slate-400">
-                  <td>{s.full_name}</td><td colSpan={4}>Not clocked in</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
         </Card>
       </div>
     </>

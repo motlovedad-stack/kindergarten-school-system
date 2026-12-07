@@ -15,6 +15,8 @@ import { accountService } from "./services/account-service";
 import { studentService } from "./services/student-service";
 import { payrollService } from "./services/payroll-service";
 import { settingsService } from "./services/settings-service";
+import { studentAttendanceService } from "./services/student-attendance-service";
+import { billingService } from "./services/billing-service";
 import { log, errorInfo } from "./logger";
 import { ensureDemoData } from "./demo-seed";
 
@@ -63,7 +65,7 @@ export async function requirePageActor(permission?: Permission, opts: { allowPen
 /** For server actions and route handlers: throws instead of redirecting. */
 export async function requireActor(permission?: Permission): Promise<Actor> {
   const s = await getSessionState();
-  if (s.status !== "ok") throw new AuthorizationError("Your session has ended. Please sign in again.");
+  if (s.status !== "ok") throw new AuthorizationError("Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.");
   if (permission && !can(s.actor.role, permission)) throw new AuthorizationError();
   return s.actor;
 }
@@ -78,6 +80,8 @@ export function services() {
     students: studentService(repos),
     payroll: payrollService(repos),
     settings: settingsService(repos),
+    studentAttendance: studentAttendanceService(repos),
+    billing: billingService(repos),
     repos,
     auth,
   };
@@ -99,6 +103,6 @@ export async function runAction<T>(name: string, fn: () => Promise<T>, message?:
     if (e instanceof NotFoundError) return { ok: false, error: e.message };
     if (e instanceof StorageUnavailableError) return { ok: false, error: e.message };
     log.error(`action.${name}.failed`, errorInfo(e));
-    return { ok: false, error: "Something went wrong. Please try again." };
+    return { ok: false, error: "Đã có lỗi xảy ra. Vui lòng thử lại." };
   }
 }

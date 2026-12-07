@@ -1,30 +1,33 @@
 import { z } from "zod";
-import { ROLES } from "../domain/types";
+
+// Default validation messages in Vietnamese; custom messages below override them.
+z.config(z.locales.vi());
+import { ROLES, STUDENT_ATTENDANCE_STATUSES, STUDENT_STATUSES } from "../domain/types";
 import { ValidationError } from "../errors";
 import { PASSWORD_MIN_LENGTH } from "../auth/types";
 
 const trimmed = (max = 200) => z.string().trim().max(max);
 const optionalText = (max = 200) => trimmed(max).optional().default("");
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ (YYYY-MM-DD)");
 const optionalDate = z.union([date, z.literal("")]).optional().default("");
-const phone = z.union([z.string().trim().regex(/^[+0-9 ().-]{6,20}$/, "Invalid phone number"), z.literal("")]).optional().default("");
-const email = z.string().trim().toLowerCase().email("Invalid e-mail").max(200);
+const phone = z.union([z.string().trim().regex(/^[+0-9 ().-]{6,20}$/, "Số điện thoại không hợp lệ"), z.literal("")]).optional().default("");
+const email = z.string().trim().toLowerCase().email("E-mail không hợp lệ").max(200);
 const optionalEmail = z.union([email, z.literal("")]).optional().default("");
 
 export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9._-]{3,32}$/, "Username: 3–32 characters, letters, numbers, dot, dash or underscore");
+  .regex(/^[a-z0-9._-]{3,32}$/, "Tên đăng nhập: 3–32 ký tự, gồm chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới");
 
 export const passwordSchema = z
   .string()
-  .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters`)
+  .min(PASSWORD_MIN_LENGTH, `Mật khẩu phải có ít nhất ${PASSWORD_MIN_LENGTH} ký tự`)
   .max(128)
-  .refine((p) => /[A-Za-z]/.test(p) && /[0-9]/.test(p), "Password must contain letters and numbers");
+  .refine((p) => /[A-Za-z]/.test(p) && /[0-9]/.test(p), "Mật khẩu phải có cả chữ và số");
 
 export const staffCreateSchema = z.object({
-  full_name: trimmed(120).min(2, "Full name is required"),
+  full_name: trimmed(120).min(2, "Vui lòng nhập họ tên"),
   email: optionalEmail,
   username: usernameSchema,
   phone,
@@ -32,14 +35,20 @@ export const staffCreateSchema = z.object({
   role: z.enum(ROLES),
   hourly_rate: z.coerce.number().int("Whole VND only").min(0).max(10_000_000),
   start_date: optionalDate,
-  profile_picture_url: z.union([z.string().trim().url().startsWith("https://", "Use an https:// link"), z.literal("")]).optional().default(""),
+  profile_picture_url: z.union([z.string().trim().url().startsWith("https://", "Hãy dùng liên kết https://"), z.literal("")]).optional().default(""),
   initial_password: passwordSchema,
 });
 
 export const staffUpdateSchema = staffCreateSchema.omit({ initial_password: true });
 
+/** Accepts "3.500.000", "3500000" or a number. Whole VND only. */
+const money = z.preprocess(
+  (v) => (v === "" || v == null ? 0 : typeof v === "string" ? Number(v.replace(/[.,\s]/g, "")) : v),
+  z.number({ error: "Số tiền không hợp lệ" }).int("Chỉ nhập số nguyên (VNĐ)").min(0, "Không được âm").max(1_000_000_000),
+);
+
 export const studentSchema = z.object({
-  full_name: trimmed(120).min(2, "Full name is required"),
+  full_name: trimmed(120).min(2, "Vui lòng nhập họ tên"),
   date_of_birth: optionalDate,
   gender: z.enum(["male", "female", "other", ""]).optional().default(""),
   class_id: optionalText(40),
@@ -49,20 +58,26 @@ export const studentSchema = z.object({
   emergency_contact_name: optionalText(120),
   emergency_contact_phone: phone,
   enrollment_date: optionalDate,
-  status: z.enum(["active", "inactive"]).default("active"),
+  custom_tuition_fee: z.preprocess(
+    (v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.replace(/[.,\s]/g, "")) : v),
+    z.number({ error: "Học phí phải là số" }).int().min(0).max(1_000_000_000).nullable(),
+  ),
+  status: z.enum(STUDENT_STATUSES).default("active"),
 });
 
 export const classSchema = z.object({
-  class_name: trimmed(60).min(1, "Class name is required"),
+  class_name: trimmed(60).min(1, "Vui lòng nhập tên lớp"),
   age_group: optionalText(40),
   assigned_teacher: optionalText(40),
   status: z.enum(["active", "inactive"]).default("active"),
+  default_tuition_fee: money,
+  default_meal_fee_per_day: money,
 });
 
 const optionalCoord = (limit: number) =>
   z.preprocess(
     (v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v) : v),
-    z.number({ error: "Must be a number" }).min(-limit).max(limit).nullable(),
+    z.number({ error: "Phải là số" }).min(-limit).max(limit).nullable(),
   );
 const boolish = z.preprocess((v) => v === true || v === "true" || v === "on" || v === "1", z.boolean());
 
@@ -76,6 +91,38 @@ export const settingsSchema = z.object({
   auto_approve_verified: boolish,
   work_start_time: z.union([z.string().regex(/^\d{2}:\d{2}$/), z.literal("")]),
   late_grace_minutes: z.coerce.number().int().min(0).max(120),
+  bank_bin: z.union([z.string().trim().regex(/^\d{6}$/, "Mã BIN ngân hàng gồm 6 chữ số"), z.literal("")]).default(""),
+  bank_account_no: z.union([z.string().trim().regex(/^[0-9A-Za-z]{4,25}$/, "Số tài khoản không hợp lệ"), z.literal("")]).default(""),
+  bank_account_name: z.string().trim().max(60).default(""),
+  default_meal_days_per_month: z.coerce.number().int().min(1, "Từ 1 đến 31 ngày").max(31, "Từ 1 đến 31 ngày"),
+});
+
+export const studentAttendanceSaveSchema = z.object({
+  classId: z.string().min(1).max(40),
+  date: date,
+  entries: z
+    .array(
+      z.object({
+        studentId: z.string().min(1).max(40),
+        status: z.enum(STUDENT_ATTENDANCE_STATUSES),
+        note: z.string().trim().max(200).optional().default(""),
+      }),
+    )
+    .max(300),
+});
+
+export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Tháng không hợp lệ (YYYY-MM)");
+
+export const invoiceEditSchema = z.object({
+  tuition_fee: money,
+  meal_days_standard: z.coerce.number().int().min(0).max(31),
+  prev_month_excused_days: z.coerce.number().int().min(0).max(31),
+  other_fee: z.preprocess(
+    (v) => (v === "" || v == null ? 0 : typeof v === "string" ? Number(v.replace(/[.,\s]/g, "")) : v),
+    z.number({ error: "Số tiền không hợp lệ" }).int().min(-1_000_000_000).max(1_000_000_000),
+  ),
+  other_fee_note: z.string().trim().max(200).optional().default(""),
+  reason: z.string().trim().max(500).optional().default(""),
 });
 
 export const gpsReadingSchema = z.object({
@@ -93,7 +140,7 @@ export const clockSchema = z.object({
 
 export const dateRangeSchema = z
   .object({ from: date, to: date })
-  .refine((r) => r.from <= r.to, "Start date must be before end date");
+  .refine((r) => r.from <= r.to, "Ngày bắt đầu phải trước ngày kết thúc");
 
 /** Parses or throws a ValidationError with a readable message and per-field errors. */
 export function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
@@ -104,5 +151,5 @@ export function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T
     const key = issue.path.join(".") || "_";
     if (!fields[key]) fields[key] = issue.message;
   }
-  throw new ValidationError(Object.values(fields)[0] ?? "Invalid input", fields);
+  throw new ValidationError(Object.values(fields)[0] ?? "Dữ liệu không hợp lệ", fields);
 }

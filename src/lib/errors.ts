@@ -6,7 +6,7 @@ export class AppError extends Error {
   }
 }
 export class AuthorizationError extends AppError {
-  constructor(message = "You do not have permission to do this.") {
+  constructor(message = "Bạn không có quyền thực hiện thao tác này.") {
     super(message, "forbidden");
     this.name = "AuthorizationError";
   }

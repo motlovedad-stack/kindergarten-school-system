@@ -52,7 +52,7 @@ export async function correctAttendanceAction(id: string, _prev: unknown, form: 
       reason: str(form, "reason").slice(0, 500),
     });
     refresh();
-  }, "Correction saved and logged.");
+  }, "Đã lưu và ghi nhật ký chỉnh sửa.");
 }
 
 export async function reviewAttendanceAction(id: string, decision: "approve" | "reject", _prev: unknown, form: FormData) {
@@ -60,7 +60,7 @@ export async function reviewAttendanceAction(id: string, decision: "approve" | "
     const actor = await requireActor("attendance:manage");
     await services().attendance.review(actor, id, decision, str(form, "reason").slice(0, 500));
     refresh();
-  }, decision === "approve" ? "Attendance approved." : "Attendance rejected.");
+  }, decision === "approve" ? "Đã duyệt chấm công." : "Đã từ chối chấm công.");
 }
 
 export async function createManualAttendanceAction(_prev: unknown, form: FormData) {
@@ -76,5 +76,5 @@ export async function createManualAttendanceAction(_prev: unknown, form: FormDat
       approve: form.get("approve") === "on",
     });
     return r.attendance_id;
-  }, "Attendance added.");
+  }, "Đã thêm chấm công.");
 }

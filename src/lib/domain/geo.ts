@@ -38,7 +38,7 @@ export function evaluateGps(
     return {
       status: "location_unavailable",
       distance: null,
-      reasons: [reading.error ? `Location unavailable (${reading.error})` : "Location unavailable"],
+      reasons: [reading.error ? `Không có vị trí (${reading.error})` : "Không có vị trí"],
     };
   }
 
@@ -49,7 +49,7 @@ export function evaluateGps(
       distanceMeters(latitude, longitude, settings.school_latitude, settings.school_longitude),
     );
   } else {
-    reasons.push("School location is not configured");
+    reasons.push("Trường chưa cài đặt vị trí");
   }
 
   const stale =
@@ -59,15 +59,15 @@ export function evaluateGps(
     accuracy == null || !Number.isFinite(accuracy) || accuracy > settings.gps_accuracy_threshold_m;
   const outside = distance == null || distance > settings.attendance_radius_m;
 
-  if (stale) reasons.push("GPS position is old (device may have used a cached location)");
+  if (stale) reasons.push("Vị trí GPS đã cũ (thiết bị có thể dùng vị trí lưu sẵn)");
   if (lowAccuracy)
     reasons.push(
       accuracy == null
-        ? "GPS accuracy not reported"
-        : `GPS accuracy ${Math.round(accuracy)} m is worse than ${settings.gps_accuracy_threshold_m} m`,
+        ? "Không có thông tin sai số GPS"
+        : `Sai số GPS ${Math.round(accuracy)} m lớn hơn ${settings.gps_accuracy_threshold_m} m`,
     );
   if (distance != null && distance > settings.attendance_radius_m)
-    reasons.push(`${distance} m from school (allowed ${settings.attendance_radius_m} m)`);
+    reasons.push(`Cách trường ${distance} m (cho phép ${settings.attendance_radius_m} m)`);
 
   let status: GpsStatus = "verified";
   if (stale) status = "stale_position";
@@ -78,9 +78,9 @@ export function evaluateGps(
 }
 
 export const GPS_STATUS_LABEL: Record<GpsStatus, string> = {
-  verified: "Verified",
-  outside_radius: "Outside radius",
-  low_accuracy: "Low accuracy",
-  stale_position: "Stale position",
-  location_unavailable: "No location",
+  verified: "Đã xác minh",
+  outside_radius: "Ngoài phạm vi",
+  low_accuracy: "Sai số lớn",
+  stale_position: "Vị trí cũ",
+  location_unavailable: "Không có vị trí",
 };

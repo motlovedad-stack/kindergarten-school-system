@@ -7,11 +7,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-2xl text-white shadow-lg shadow-brand-600/20" aria-hidden>
           ✏️
         </div>
-        <p className="text-sm font-semibold uppercase tracking-widest text-brand-700">School Manager</p>
+        <p className="text-sm font-semibold uppercase tracking-widest text-brand-700">Quản lý trường mầm non</p>
       </div>
       <div className="w-full max-w-sm">{children}</div>
       <p className="mt-8 text-xs text-slate-500">
-        <Link href="/privacy" className="underline underline-offset-2">Privacy &amp; location notice</Link>
+        <Link href="/privacy" className="underline underline-offset-2">Chính sách quyền riêng tư &amp; vị trí</Link>
       </p>
     </main>
   );

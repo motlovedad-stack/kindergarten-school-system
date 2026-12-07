@@ -8,7 +8,9 @@ export type Permission =
   | "students:manage"
   | "payroll:view"
   | "settings:manage"
-  | "audit:view";
+  | "audit:view"
+  | "student_attendance:take"
+  | "billing:manage";
 
 const MATRIX: Record<Role, readonly Permission[]> = {
   principal: [
@@ -20,6 +22,8 @@ const MATRIX: Record<Role, readonly Permission[]> = {
     "payroll:view",
     "settings:manage",
     "audit:view",
+    "student_attendance:take",
+    "billing:manage",
   ],
   admin: [
     "attendance:self",
@@ -29,8 +33,10 @@ const MATRIX: Record<Role, readonly Permission[]> = {
     "payroll:view",
     "settings:manage",
     "audit:view",
+    "student_attendance:take",
+    "billing:manage",
   ],
-  teacher: ["attendance:self"],
+  teacher: ["attendance:self", "student_attendance:take"],
 };
 
 export function can(role: Role, permission: Permission): boolean {
@@ -42,7 +48,7 @@ export function isAdminRole(role: Role): boolean {
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
-  principal: "Principal",
-  admin: "Administrator",
-  teacher: "Teacher",
+  principal: "Hiệu trưởng",
+  admin: "Quản trị viên",
+  teacher: "Giáo viên",
 };

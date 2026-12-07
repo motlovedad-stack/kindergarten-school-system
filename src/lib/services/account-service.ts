@@ -7,7 +7,7 @@ import { INTERNAL_EMAIL_DOMAIN_VALUE } from "./constants";
 import { auditAdmin } from "./audit";
 import { log } from "../logger";
 
-const GENERIC_LOGIN_ERROR = "Incorrect username/e-mail or password.";
+const GENERIC_LOGIN_ERROR = "Sai tên đăng nhập/e-mail hoặc mật khẩu.";
 
 /** Best-effort, per-instance brute-force throttle (Supabase also rate-limits sign-ins). */
 const failures = new Map<string, number[]>();
@@ -36,7 +36,7 @@ export function accountService(repos: Repositories, auth: AuthProvider) {
 
     async login(identifier: string, password: string, clientKey = "") {
       const key = `${identifier.trim().toLowerCase()}|${clientKey}`;
-      if (throttled(key)) return { ok: false as const, error: "Too many attempts. Please wait 15 minutes and try again." };
+      if (throttled(key)) return { ok: false as const, error: "Thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại." };
       if (!identifier || !password || password.length > 128) return { ok: false as const, error: GENERIC_LOGIN_ERROR };
 
       const user = await resolveUser(identifier);
@@ -61,12 +61,12 @@ export function accountService(repos: Repositories, auth: AuthProvider) {
     },
 
     async changePassword(actor: Actor, current: string, next: string, confirm: string) {
-      if (next !== confirm) throw new ValidationError("The new passwords do not match.");
+      if (next !== confirm) throw new ValidationError("Mật khẩu mới nhập lại không khớp.");
       const pw = parse(passwordSchema, next);
-      if (pw === current) throw new ValidationError("Choose a password different from the current one.");
+      if (pw === current) throw new ValidationError("Hãy chọn mật khẩu khác mật khẩu hiện tại.");
       const user = await repos.users.findById(actor.user_id);
-      if (!user) throw new ValidationError("Account not found.");
-      if (!(await auth.verifyPassword(user.email, current))) throw new ValidationError("Your current password is incorrect.");
+      if (!user) throw new ValidationError("Không tìm thấy tài khoản.");
+      if (!(await auth.verifyPassword(user.email, current))) throw new ValidationError("Mật khẩu hiện tại không đúng.");
       await auth.updatePassword(user.auth_user_id, pw);
       await repos.users.update(user.user_id, { must_change_password: false, updated_at: new Date().toISOString() });
       await auditAdmin(repos, { entity_type: "user", entity_id: user.user_id, action: "password_changed", old: null, new: null, by: user.user_id });
@@ -85,10 +85,10 @@ export function accountService(repos: Repositories, auth: AuthProvider) {
     },
 
     async completePasswordReset(token: string, next: string, confirm: string) {
-      if (next !== confirm) throw new ValidationError("The new passwords do not match.");
+      if (next !== confirm) throw new ValidationError("Mật khẩu mới nhập lại không khớp.");
       const pw = parse(passwordSchema, next);
       const authUserId = await auth.completePasswordReset(token, pw);
-      if (!authUserId) throw new ValidationError("This reset link is invalid or has expired. Please request a new one.");
+      if (!authUserId) throw new ValidationError("Liên kết đặt lại không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu liên kết mới.");
       const user = await repos.users.findByAuthUserId(authUserId);
       if (user) {
         await repos.users.update(user.user_id, { must_change_password: false, updated_at: new Date().toISOString() });

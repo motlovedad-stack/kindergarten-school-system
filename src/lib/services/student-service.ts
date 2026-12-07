@@ -9,7 +9,7 @@ import { auditAdmin } from "./audit";
 
 export function studentService(repos: Repositories) {
   async function assertClass(classId: string) {
-    if (classId && !(await repos.classes.findById(classId))) throw new ValidationError("Unknown class.");
+    if (classId && !(await repos.classes.findById(classId))) throw new ValidationError("Lớp không tồn tại.");
   }
   return {
     async list(actor: Actor, f: { q?: string; classId?: string; status?: string } = {}) {
@@ -21,12 +21,12 @@ export function studentService(repos: Repositories) {
       }
       if (f.classId) rows = rows.filter((s) => s.class_id === f.classId);
       if (f.status) rows = rows.filter((s) => s.status === f.status);
-      return rows.sort((a, b) => a.full_name.localeCompare(b.full_name));
+      return rows.sort((a, b) => a.full_name.localeCompare(b.full_name, "vi"));
     },
     async get(actor: Actor, id: string) {
       assertCan(actor, "students:manage");
       const s = await repos.students.findById(id);
-      if (!s) throw new NotFoundError("Student");
+      if (!s) throw new NotFoundError("Học sinh");
       return s;
     },
     async create(actor: Actor, raw: unknown) {
@@ -44,7 +44,7 @@ export function studentService(repos: Repositories) {
       const input = parse(studentSchema, raw);
       await assertClass(input.class_id);
       const current = await repos.students.findById(id);
-      if (!current) throw new NotFoundError("Student");
+      if (!current) throw new NotFoundError("Học sinh");
       const updated = await repos.students.update(id, { ...input, updated_at: new Date().toISOString() });
       const d = diff(current, updated);
       // Audit which fields changed, not the children's personal values.
@@ -54,12 +54,12 @@ export function studentService(repos: Repositories) {
     },
     async listClasses(actor: Actor) {
       assertCan(actor, "students:manage");
-      return (await repos.classes.list()).sort((a, b) => a.class_name.localeCompare(b.class_name));
+      return (await repos.classes.list()).sort((a, b) => a.class_name.localeCompare(b.class_name, "vi"));
     },
     async saveClass(actor: Actor, id: string | null, raw: unknown) {
       assertCan(actor, "students:manage");
       const input = parse(classSchema, raw);
-      if (input.assigned_teacher && !(await repos.staff.findById(input.assigned_teacher))) throw new ValidationError("Unknown teacher.");
+      if (input.assigned_teacher && !(await repos.staff.findById(input.assigned_teacher))) throw new ValidationError("Giáo viên không tồn tại.");
       if (!id) {
         const c: SchoolClass = { class_id: newId(ID_PREFIX.class), ...input };
         await repos.classes.create(c);
@@ -67,7 +67,7 @@ export function studentService(repos: Repositories) {
         return c;
       }
       const current = await repos.classes.findById(id);
-      if (!current) throw new NotFoundError("Class");
+      if (!current) throw new NotFoundError("Lớp");
       const updated = await repos.classes.update(id, input);
       const d = diff(current, updated);
       if (Object.keys(d.new).length) await auditAdmin(repos, { entity_type: "class", entity_id: id, action: "update", old: d.old, new: d.new, by: actor.user_id });

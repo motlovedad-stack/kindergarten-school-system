@@ -21,14 +21,14 @@ export interface ClockResult {
 export function attendanceService(repos: Repositories) {
   async function activeStaffOrThrow(staffId: string) {
     const staff = await repos.staff.findById(staffId);
-    if (!staff || staff.employment_status !== "active") throw new AuthorizationError("Your staff profile is not active.");
+    if (!staff || staff.employment_status !== "active") throw new AuthorizationError("Hồ sơ nhân sự của bạn không còn hoạt động.");
     return staff;
   }
 
   /** Admins may not approve or correct their own records; the principal may. */
   function assertNotSelfReview(actor: Actor, record: Attendance) {
     if (record.staff_id === actor.staff_id && actor.role !== "principal")
-      throw new AuthorizationError("You cannot change or approve your own attendance. Ask the principal.");
+      throw new AuthorizationError("Bạn không thể tự sửa hoặc duyệt chấm công của mình. Hãy nhờ hiệu trưởng.");
   }
 
   return {
@@ -105,7 +105,7 @@ export function attendanceService(repos: Repositories) {
           return { record: replay, verdict: { status: (replay.clock_out_status || "location_unavailable") as GpsStatus, distance: replay.clock_out_distance, reasons: [] }, alreadyRecorded: true };
 
         const active = findActiveShift(records, today);
-        if (!active) throw new ConflictError("You are not clocked in today, so there is nothing to clock out from.");
+        if (!active) throw new ConflictError("Hôm nay bạn chưa chấm công vào nên không thể chấm công ra.");
 
         const settings = await repos.settings.get();
         const verdict = evaluateGps(input.reading, settings, now.getTime());
@@ -198,7 +198,7 @@ export function attendanceService(repos: Repositories) {
     async detail(actor: Actor, id: string) {
       assertCan(actor, "attendance:manage");
       const record = await repos.attendance.findById(id);
-      if (!record) throw new NotFoundError("Attendance record");
+      if (!record) throw new NotFoundError("bản ghi chấm công");
       const [audit, staff, users] = await Promise.all([repos.attendanceAudit.list(), repos.staff.findById(record.staff_id), repos.users.list()]);
       return {
         record,
@@ -216,7 +216,7 @@ export function attendanceService(repos: Repositories) {
       assertCan(actor, "attendance:manage");
       if (!input.reason.trim()) throw new ValidationError("A reason is required for every correction.");
       const current = await repos.attendance.findById(id);
-      if (!current) throw new NotFoundError("Attendance record");
+      if (!current) throw new NotFoundError("bản ghi chấm công");
       assertNotSelfReview(actor, current);
       const next = buildTimes(input.date, input.clockIn, input.clockOut);
       const updated = await repos.attendance.update(id, {
@@ -241,15 +241,15 @@ export function attendanceService(repos: Repositories) {
       assertCan(actor, "attendance:manage");
       if (!input.reason.trim()) throw new ValidationError("A reason is required when adding attendance manually.");
       const staff = await repos.staff.findById(input.staffId);
-      if (!staff) throw new ValidationError("Unknown staff member.");
+      if (!staff) throw new ValidationError("Không tìm thấy nhân sự.");
       if (input.staffId === actor.staff_id && actor.role !== "principal")
-        throw new AuthorizationError("You cannot add attendance for yourself. Ask the principal.");
+        throw new AuthorizationError("Bạn không thể tự thêm chấm công cho mình. Hãy nhờ hiệu trưởng.");
       const t = buildTimes(input.date, input.clockIn, input.clockOut);
       const ts = new Date().toISOString();
       const overlapping = (await repos.attendance.listByStaff(input.staffId, { fresh: true })).filter(
         (r) => r.approval_status !== "void" && r.approval_status !== "rejected" && overlaps(r, t.in, t.out),
       );
-      if (overlapping.length) throw new ConflictError("This overlaps an existing attendance record for that staff member. Correct that record instead.");
+      if (overlapping.length) throw new ConflictError("Trùng giờ với một bản ghi chấm công đã có của nhân sự này. Hãy sửa bản ghi đó.");
       const record: Attendance = {
         attendance_id: newId(ID_PREFIX.attendance),
         staff_id: input.staffId,
@@ -277,12 +277,12 @@ export function attendanceService(repos: Repositories) {
     async review(actor: Actor, id: string, decision: "approve" | "reject", reason: string) {
       assertCan(actor, "attendance:manage");
       const current = await repos.attendance.findById(id);
-      if (!current) throw new NotFoundError("Attendance record");
+      if (!current) throw new NotFoundError("bản ghi chấm công");
       assertNotSelfReview(actor, current);
-      if (decision === "reject" && !reason.trim()) throw new ValidationError("Please give a reason for rejecting.");
+      if (decision === "reject" && !reason.trim()) throw new ValidationError("Vui lòng nhập lý do từ chối.");
       if (decision === "approve" && !current.clock_out_timestamp)
-        throw new ValidationError("This record has no clock-out yet. Correct the clock-out time first.");
-      if (current.approval_status === "void") throw new ConflictError("Voided duplicates cannot be reviewed.");
+        throw new ValidationError("Bản ghi chưa có giờ ra. Hãy sửa giờ ra trước.");
+      if (current.approval_status === "void") throw new ConflictError("Không thể duyệt bản ghi trùng đã hủy.");
       const status: ApprovalStatus = decision === "approve" ? "approved" : "rejected";
       if (current.approval_status === status) return current;
       const updated = await repos.attendance.update(id, { approval_status: status, updated_at: new Date().toISOString() });
@@ -298,12 +298,12 @@ function buildTimes(date: string, clockIn: string, clockOut: string) {
     inIso = vnLocalToUtcIso(date, clockIn);
     if (clockOut) outIso = vnLocalToUtcIso(date, clockOut);
   } catch {
-    throw new ValidationError("Please enter a valid date and times (HH:MM).");
+    throw new ValidationError("Vui lòng nhập ngày và giờ hợp lệ (HH:MM).");
   }
-  if (outIso && outIso <= inIso) throw new ValidationError("Clock-out must be later than clock-in.");
+  if (outIso && outIso <= inIso) throw new ValidationError("Giờ ra phải sau giờ vào.");
   const minutes = outIso ? minutesBetween(inIso, outIso) : null;
   if (minutes != null && minutes > MAX_SHIFT_MINUTES) throw new ValidationError("A shift cannot be longer than 16 hours.");
-  if (new Date(inIso).getTime() > Date.now() + 5 * 60000) throw new ValidationError("Attendance cannot be in the future.");
+  if (new Date(inIso).getTime() > Date.now() + 5 * 60000) throw new ValidationError("Không thể chấm công cho thời điểm tương lai.");
   return { in: inIso, out: outIso, minutes };
 }
 

@@ -10,18 +10,19 @@ export default async function StaffLayout({ children }: { children: React.ReactN
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur">
         <Link href="/me" className="flex items-center gap-2 font-semibold text-slate-900">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white" aria-hidden>✏️</span>
-          My attendance
+          Chấm công của tôi
         </Link>
         <details className="relative">
-          <summary className="cursor-pointer list-none rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" aria-label="Menu">☰ Menu</summary>
+          <summary className="cursor-pointer list-none rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" aria-label="Danh mục">☰ Danh mục</summary>
           <nav className="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-lg">
-            <Link className="block px-4 py-3 hover:bg-slate-50" href="/me">Today</Link>
-            <Link className="block px-4 py-3 hover:bg-slate-50" href="/me/history">My history</Link>
-            {isAdminRole(actor.role) && <Link className="block px-4 py-3 hover:bg-slate-50" href="/admin">Admin dashboard</Link>}
-            <Link className="block px-4 py-3 hover:bg-slate-50" href="/account/password">Change password</Link>
-            <Link className="block px-4 py-3 hover:bg-slate-50" href="/privacy">Privacy notice</Link>
+            <Link className="block px-4 py-3 hover:bg-slate-50" href="/me">Hôm nay</Link>
+            <Link className="block px-4 py-3 hover:bg-slate-50" href="/me/history">Lịch sử chấm công</Link>
+            <Link className="block px-4 py-3 hover:bg-slate-50" href="/admin/student-attendance">Điểm danh học sinh</Link>
+            {isAdminRole(actor.role) && <Link className="block px-4 py-3 hover:bg-slate-50" href="/admin">Trang quản trị</Link>}
+            <Link className="block px-4 py-3 hover:bg-slate-50" href="/account/password">Đổi mật khẩu</Link>
+            <Link className="block px-4 py-3 hover:bg-slate-50" href="/privacy">Quyền riêng tư</Link>
             <form action={logoutAction}>
-              <button className="block w-full border-t border-slate-100 px-4 py-3 text-left text-rose-600 hover:bg-rose-50">Sign out</button>
+              <button className="block w-full border-t border-slate-100 px-4 py-3 text-left text-rose-600 hover:bg-rose-50">Đăng xuất</button>
             </form>
           </nav>
         </details>

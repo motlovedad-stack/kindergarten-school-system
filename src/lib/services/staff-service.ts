@@ -18,15 +18,15 @@ export interface StaffWithAccount extends Staff {
 export function staffService(repos: Repositories, auth: AuthProvider) {
   function assertCanManageRole(actor: Actor, role: Role) {
     if (role === "principal" && !can(actor.role, "staff:manage_principal"))
-      throw new AuthorizationError("Only the principal can create or change principal accounts.");
+      throw new AuthorizationError("Chỉ hiệu trưởng mới tạo hoặc sửa được tài khoản hiệu trưởng.");
   }
 
   async function assertUnique(username: string, email: string, exceptUserId?: string) {
     const users = await repos.users.list({ fresh: true });
     if (users.some((u) => u.user_id !== exceptUserId && u.username.toLowerCase() === username))
-      throw new ConflictError("That username is already taken.");
+      throw new ConflictError("Tên đăng nhập đã được dùng.");
     if (email && users.some((u) => u.user_id !== exceptUserId && u.email.toLowerCase() === email))
-      throw new ConflictError("That e-mail is already used by another account.");
+      throw new ConflictError("E-mail đã được dùng cho tài khoản khác.");
   }
 
   const loginEmail = (email: string, username: string) => email || `${username}@${INTERNAL_EMAIL_DOMAIN_VALUE}`;
@@ -44,7 +44,7 @@ export function staffService(repos: Repositories, auth: AuthProvider) {
     async get(actor: Actor, staffId: string): Promise<StaffWithAccount> {
       assertCan(actor, "staff:manage");
       const s = await repos.staff.findById(staffId);
-      if (!s) throw new NotFoundError("Staff member");
+      if (!s) throw new NotFoundError("nhân sự");
       return { ...s, account: await repos.users.findByStaffId(staffId) };
     },
 
@@ -59,7 +59,7 @@ export function staffService(repos: Repositories, auth: AuthProvider) {
       // 1) Auth account first: if it fails nothing is written to the sheet.
       const authUserId = await auth.adminCreateUser(authEmail, input.initial_password).catch((e: Error) => {
         log.warn("staff.auth_create_failed", errorInfo(e));
-        throw new ConflictError(/already/i.test(e.message) ? "An account with this e-mail already exists." : "Could not create the login account. Please try again.");
+        throw new ConflictError(/already/i.test(e.message) ? "Đã có tài khoản dùng e-mail này." : "Không tạo được tài khoản đăng nhập. Vui lòng thử lại.");
       });
       const ts = new Date().toISOString();
       const staff: Staff = {
@@ -110,11 +110,11 @@ export function staffService(repos: Repositories, auth: AuthProvider) {
       assertCan(actor, "staff:manage");
       const input = parse(staffUpdateSchema, raw);
       const current = await repos.staff.findById(staffId);
-      if (!current) throw new NotFoundError("Staff member");
+      if (!current) throw new NotFoundError("nhân sự");
       assertCanManageRole(actor, current.role);
       assertCanManageRole(actor, input.role);
       if (staffId === actor.staff_id && input.role !== current.role)
-        throw new AuthorizationError("You cannot change your own role.");
+        throw new AuthorizationError("Bạn không thể tự đổi vai trò của mình.");
       const account = await repos.users.findByStaffId(staffId);
       await assertUnique(input.username, input.email, account?.user_id);
 
@@ -137,10 +137,10 @@ export function staffService(repos: Repositories, auth: AuthProvider) {
     /** Deactivate keeps every historical record; it only blocks login and hides from active lists. */
     async setActive(actor: Actor, staffId: string, active: boolean, reason: string) {
       assertCan(actor, "staff:manage");
-      if (staffId === actor.staff_id) throw new AuthorizationError("You cannot deactivate your own account.");
-      if (!active && !reason.trim()) throw new ValidationError("Please give a reason for deactivating.");
+      if (staffId === actor.staff_id) throw new AuthorizationError("Bạn không thể tự cho mình nghỉ việc.");
+      if (!active && !reason.trim()) throw new ValidationError("Vui lòng nhập lý do cho nghỉ việc.");
       const current = await repos.staff.findById(staffId);
-      if (!current) throw new NotFoundError("Staff member");
+      if (!current) throw new NotFoundError("nhân sự");
       assertCanManageRole(actor, current.role);
       const account = await repos.users.findByStaffId(staffId);
       const ts = new Date().toISOString();
@@ -157,10 +157,10 @@ export function staffService(repos: Repositories, auth: AuthProvider) {
       assertCan(actor, "staff:manage");
       const pw = parse(passwordSchema, tempPassword);
       const current = await repos.staff.findById(staffId);
-      if (!current) throw new NotFoundError("Staff member");
+      if (!current) throw new NotFoundError("nhân sự");
       assertCanManageRole(actor, current.role);
       const account = await repos.users.findByStaffId(staffId);
-      if (!account) throw new NotFoundError("Login account");
+      if (!account) throw new NotFoundError("tài khoản đăng nhập");
       await auth.updatePassword(account.auth_user_id, pw);
       await repos.users.update(account.user_id, { must_change_password: true, updated_at: new Date().toISOString() });
       await auditAdmin(repos, { entity_type: "user", entity_id: account.user_id, action: "admin_password_reset", old: null, new: null, by: actor.user_id });

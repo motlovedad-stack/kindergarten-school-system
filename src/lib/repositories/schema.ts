@@ -73,13 +73,30 @@ export const TABLES = {
     columns: {
       student_id: s, full_name: s, date_of_birth: s, gender: s, class_id: s, parent_name: s,
       parent_phone: s, parent_email: s, emergency_contact_name: s, emergency_contact_phone: s,
-      enrollment_date: s, status: s, created_at: s, updated_at: s,
+      enrollment_date: s, custom_tuition_fee: nn, status: s, created_at: s, updated_at: s,
     },
   },
   classes: {
     name: "Classes",
     idColumn: "class_id",
-    columns: { class_id: s, class_name: s, age_group: s, assigned_teacher: s, status: s },
+    columns: {
+      class_id: s, class_name: s, age_group: s, assigned_teacher: s, status: s,
+      default_tuition_fee: n, default_meal_fee_per_day: n,
+    },
+  },
+  studentAttendance: {
+    name: "Student_Attendance",
+    idColumn: "id",
+    columns: { id: s, student_id: s, class_id: s, date: s, status: s, note: s, marked_by: s, updated_at: s },
+  },
+  invoices: {
+    name: "Invoices",
+    idColumn: "id",
+    columns: {
+      id: s, student_id: s, class_id: s, billing_month: s, tuition_fee: n, meal_days_standard: n,
+      meal_fee_per_day: n, meal_fee_total: n, prev_month_excused_days: n, meal_deduction_amount: n,
+      other_fee: n, other_fee_note: s, total_amount: n, status: s, paid_at: s, created_at: s, updated_at: s,
+    },
   },
   settings: {
     name: "School_Settings",

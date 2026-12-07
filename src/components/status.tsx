@@ -3,7 +3,7 @@ import type { ApprovalStatus, GpsStatus } from "@/lib/domain/types";
 import { GPS_STATUS_LABEL } from "@/lib/domain/geo";
 
 export function GpsBadge({ status, distance }: { status: GpsStatus | ""; distance?: number | null }) {
-  if (!status) return <Badge>Manual</Badge>;
+  if (!status) return <Badge>Thủ công</Badge>;
   const tone = status === "verified" ? "green" : status === "location_unavailable" ? "red" : "amber";
   return (
     <Badge tone={tone}>
@@ -14,7 +14,7 @@ export function GpsBadge({ status, distance }: { status: GpsStatus | ""; distanc
 }
 
 export function ApprovalBadge({ status }: { status: ApprovalStatus }) {
-  const map = { approved: ["green", "Approved"], pending: ["amber", "Pending review"], rejected: ["red", "Rejected"], void: ["slate", "Void (duplicate)"] } as const;
+  const map = { approved: ["green", "Đã duyệt"], pending: ["amber", "Chờ duyệt"], rejected: ["red", "Từ chối"], void: ["slate", "Hủy (trùng)"] } as const;
   const [tone, label] = map[status];
   return <Badge tone={tone}>{label}</Badge>;
 }

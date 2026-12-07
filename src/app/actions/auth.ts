@@ -31,7 +31,7 @@ export async function forgotPasswordAction(_prev: ActionResult | null, form: For
   return runAction(
     "forgot_password",
     () => services().account.requestPasswordReset(identifier),
-    "If an account with a registered e-mail exists, we have sent a reset link. Staff without an e-mail address should ask an administrator to reset their password.",
+    "Nếu tài khoản có e-mail đã đăng ký, chúng tôi đã gửi liên kết đặt lại mật khẩu. Nhân sự không có e-mail vui lòng nhờ quản trị viên đặt lại mật khẩu.",
   );
 }
 
@@ -49,7 +49,7 @@ export async function changePasswordAction(_prev: ActionResult | null, form: For
     const actor = await requireActor();
     await services().account.changePassword(actor, String(form.get("current") ?? ""), String(form.get("password") ?? ""), String(form.get("confirm") ?? ""));
     return actor.role;
-  }, "Your password has been changed.");
+  }, "Đã đổi mật khẩu.");
   if (res.ok && form.get("required") === "1") {
     const s = await getSessionState();
     redirect(s.status === "ok" && isAdminRole(s.actor.role) ? "/admin" : "/me");

@@ -7,7 +7,7 @@ import { displayStatus } from "@/lib/domain/attendance-rules";
 import { GPS_STATUSES } from "@/lib/domain/types";
 import { GPS_STATUS_LABEL } from "@/lib/domain/geo";
 
-export const metadata = { title: "Attendance" };
+export const metadata = { title: "Chấm công NV" };
 
 type SP = Record<string, string | undefined>;
 
@@ -31,65 +31,65 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader
-        title="Attendance records"
-        subtitle={`${rows.length} record${rows.length === 1 ? "" : "s"}`}
+        title="Chấm công nhân sự"
+        subtitle={`${rows.length} bản ghi`}
         actions={
           <>
-            <a href={`/api/attendance/export?format=csv&${qs}`} className={buttonClass("secondary")}>Export CSV</a>
-            <a href={`/api/attendance/export?format=xlsx&${qs}`} className={buttonClass("secondary")}>Export Excel</a>
-            <LinkButton href="/admin/attendance/new">+ Add missing attendance</LinkButton>
+            <a href={`/api/attendance/export?format=csv&${qs}`} className={buttonClass("secondary")}>Xuất CSV</a>
+            <a href={`/api/attendance/export?format=xlsx&${qs}`} className={buttonClass("secondary")}>Xuất Excel</a>
+            <LinkButton href="/admin/attendance/new">+ Thêm chấm công bị thiếu</LinkButton>
           </>
         }
       />
       <Card className="mb-4 p-4">
         <form className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7" method="get">
-          <label className="text-xs font-medium text-slate-600">From<input type="date" name="from" defaultValue={f.from} className="field mt-1" /></label>
-          <label className="text-xs font-medium text-slate-600">To<input type="date" name="to" defaultValue={f.to} className="field mt-1" /></label>
-          <label className="text-xs font-medium text-slate-600">Teacher
+          <label className="text-xs font-medium text-slate-600">Từ ngày<input type="date" name="from" defaultValue={f.from} className="field mt-1" /></label>
+          <label className="text-xs font-medium text-slate-600">Đến ngày<input type="date" name="to" defaultValue={f.to} className="field mt-1" /></label>
+          <label className="text-xs font-medium text-slate-600">Nhân sự
             <select name="staff" defaultValue={f.staffId ?? ""} className="field mt-1">
-              <option value="">All staff</option>
-              {staff.sort((a, b) => a.full_name.localeCompare(b.full_name)).map((s) => <option key={s.staff_id} value={s.staff_id}>{s.full_name}{s.employment_status === "inactive" ? " (inactive)" : ""}</option>)}
+              <option value="">Tất cả</option>
+              {staff.sort((a, b) => a.full_name.localeCompare(b.full_name)).map((s) => <option key={s.staff_id} value={s.staff_id}>{s.full_name}{s.employment_status === "inactive" ? " (đã nghỉ)" : ""}</option>)}
             </select>
           </label>
-          <label className="text-xs font-medium text-slate-600">Status
+          <label className="text-xs font-medium text-slate-600">Trạng thái
             <select name="status" defaultValue={f.status ?? ""} className="field mt-1">
-              <option value="">Any</option>
-              <option value="working">Working now</option>
-              <option value="completed">Completed</option>
-              <option value="missing_clock_out">Missing clock-out</option>
-              <option value="rejected">Rejected</option>
+              <option value="">Tất cả</option>
+              <option value="working">Đang làm</option>
+              <option value="completed">Hoàn thành</option>
+              <option value="missing_clock_out">Quên chấm ra</option>
+              <option value="rejected">Từ chối</option>
             </select>
           </label>
           <label className="text-xs font-medium text-slate-600">GPS
             <select name="gps" defaultValue={f.gps ?? ""} className="field mt-1">
-              <option value="">Any</option>
-              <option value="flagged">Any exception</option>
-              <option value="verified">All verified</option>
+              <option value="">Tất cả</option>
+              <option value="flagged">Có ngoại lệ</option>
+              <option value="verified">Đã xác minh</option>
               {GPS_STATUSES.filter((g) => g !== "verified").map((g) => <option key={g} value={g}>{GPS_STATUS_LABEL[g]}</option>)}
             </select>
           </label>
-          <label className="text-xs font-medium text-slate-600">Approval
+          <label className="text-xs font-medium text-slate-600">Duyệt
             <select name="approval" defaultValue={f.approval ?? ""} className="field mt-1">
-              <option value="">Any (excl. void)</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="void">Void duplicates</option>
+              <option value="">Tất cả (trừ bản hủy)</option>
+              <option value="pending">Chờ duyệt</option>
+              <option value="approved">Đã duyệt</option>
+              <option value="rejected">Từ chối</option>
+              <option value="void">Bản trùng đã hủy</option>
             </select>
           </label>
           <div className="flex items-end gap-2">
-            <button className={buttonClass("primary", "w-full")}>Filter</button>
-            <Link href="/admin/attendance" className={buttonClass("ghost")}>Reset</Link>
+            <button className={buttonClass("primary", "w-full")}>Lọc</button>
+            <Link href="/admin/attendance" className={buttonClass("ghost")}>Đặt lại</Link>
           </div>
         </form>
       </Card>
       <Card>
         {rows.length === 0 ? (
-          <EmptyState>No attendance records match these filters.</EmptyState>
+          <EmptyState>Không có bản ghi phù hợp.</EmptyState>
         ) : (
           <Table>
             <thead>
-              <tr><th>Teacher</th><th>Date</th><th>Clock in</th><th>Clock out</th><th>Total hours</th><th>GPS status</th><th>Approval</th><th></th></tr>
+              <tr><th>Nhân sự</th><th>Ngày</th><th>Giờ vào</th><th>Giờ ra</th><th>Tổng giờ</th><th>GPS</th><th>Duyệt</th><th></th></tr>
             </thead>
             <tbody>
               {shown.map((r) => {
@@ -100,7 +100,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                     <td className="whitespace-nowrap tabular-nums">{r.attendance_date}</td>
                     <td className="tabular-nums">{vnTime(r.clock_in_timestamp)}</td>
                     <td className="tabular-nums">
-                      {r.clock_out_timestamp ? vnTime(r.clock_out_timestamp) : st === "working" ? <Badge tone="green">Working</Badge> : <Badge tone="red">Missing</Badge>}
+                      {r.clock_out_timestamp ? vnTime(r.clock_out_timestamp) : st === "working" ? <Badge tone="green">Đang làm</Badge> : <Badge tone="red">Thiếu</Badge>}
                     </td>
                     <td className="tabular-nums">{formatMinutes(r.total_working_minutes)}</td>
                     <td>
@@ -110,14 +110,14 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                       </div>
                     </td>
                     <td><ApprovalBadge status={r.approval_status} /></td>
-                    <td className="text-right"><Link href={`/admin/attendance/${r.attendance_id}`} className="font-medium text-brand-700">Open</Link></td>
+                    <td className="text-right"><Link href={`/admin/attendance/${r.attendance_id}`} className="font-medium text-brand-700">Mở</Link></td>
                   </tr>
                 );
               })}
             </tbody>
           </Table>
         )}
-        {rows.length > shown.length && <p className="px-4 py-3 text-xs text-slate-500">Showing the first 500 records. Narrow the dates or export to see everything.</p>}
+        {rows.length > shown.length && <p className="px-4 py-3 text-xs text-slate-500">Đang hiển thị 500 bản ghi đầu. Thu hẹp ngày hoặc xuất file để xem đầy đủ.</p>}
       </Card>
     </>
   );

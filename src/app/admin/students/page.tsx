@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requirePageActor, services } from "@/lib/session";
+import { formatVnd } from "@/lib/domain/payroll";
 import { Card, PageHeader, Table, LinkButton, Badge, EmptyState, buttonClass } from "@/components/ui";
 
-export const metadata = { title: "Students" };
+export const metadata = { title: "Học sinh" };
 
 function age(dob: string) {
   if (!dob) return "";
@@ -22,24 +23,24 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const cls = new Map(classes.map((c) => [c.class_id, c.class_name]));
   return (
     <>
-      <PageHeader title="Students" subtitle={`${list.length} shown`} actions={<LinkButton href="/admin/students/new">+ Add student</LinkButton>} />
+      <PageHeader title="Học sinh" subtitle={`${list.length} học sinh`} actions={<LinkButton href="/admin/students/new">+ Thêm học sinh</LinkButton>} />
       <Card className="mb-4 p-4">
         <form method="get" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <input name="q" defaultValue={sp.q} placeholder="Search name, parent, phone…" className="field col-span-2" />
+          <input name="q" defaultValue={sp.q} placeholder="Tìm tên, phụ huynh, SĐT…" className="field col-span-2" />
           <select name="class" defaultValue={sp.class ?? ""} className="field">
-            <option value="">All classes</option>
+            <option value="">Tất cả lớp</option>
             {classes.map((c) => <option key={c.class_id} value={c.class_id}>{c.class_name}</option>)}
           </select>
           <select name="status" defaultValue={status} className="field">
-            <option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All</option>
+            <option value="active">Đang học</option><option value="paused">Tạm nghỉ</option><option value="inactive">Đã nghỉ</option><option value="all">Tất cả</option>
           </select>
-          <button className={buttonClass("secondary")}>Search</button>
+          <button className={buttonClass("secondary")}>Tìm</button>
         </form>
       </Card>
       <Card>
-        {list.length === 0 ? <EmptyState>No students found.</EmptyState> : (
+        {list.length === 0 ? <EmptyState>Không có học sinh nào.</EmptyState> : (
           <Table>
-            <thead><tr><th>Name</th><th>Age</th><th>Class</th><th>Parent / guardian</th><th>Parent phone</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Họ tên</th><th>Tuổi</th><th>Lớp</th><th>Phụ huynh</th><th>SĐT phụ huynh</th><th>Học phí</th><th>Trạng thái</th><th></th></tr></thead>
             <tbody>
               {list.map((s) => (
                 <tr key={s.student_id}>
@@ -48,8 +49,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                   <td>{cls.get(s.class_id) ?? "–"}</td>
                   <td>{s.parent_name}</td>
                   <td className="whitespace-nowrap">{s.parent_phone && <a href={`tel:${s.parent_phone.replace(/\s/g, "")}`} className="text-brand-700">{s.parent_phone}</a>}</td>
-                  <td>{s.status === "active" ? <Badge tone="green">Active</Badge> : <Badge>Inactive</Badge>}</td>
-                  <td className="text-right"><Link href={`/admin/students/${s.student_id}`} className="font-medium text-brand-700">Edit</Link></td>
+                  <td className="whitespace-nowrap tabular-nums">{s.custom_tuition_fee != null ? <span title="Học phí riêng">{formatVnd(s.custom_tuition_fee)} *</span> : <span className="text-slate-400">Theo lớp</span>}</td>
+                  <td>{s.status === "active" ? <Badge tone="green">Đang học</Badge> : s.status === "paused" ? <Badge tone="amber">Tạm nghỉ</Badge> : <Badge>Đã nghỉ</Badge>}</td>
+                  <td className="text-right"><Link href={`/admin/students/${s.student_id}`} className="font-medium text-brand-700">Sửa</Link></td>
                 </tr>
               ))}
             </tbody>

@@ -26,13 +26,13 @@ export function vnDateTime(instant: Date | string | number): string {
   return `${vnDate(instant)} ${vnTime(instant)}`;
 }
 
-/** Human date like "Sat, 05 Dec 2026" in Vietnam time. */
+/** Human date like "Thứ Hai, 07/12/2026" in Vietnam time. */
 export function vnLongDate(instant: Date | string | number = new Date()): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat("vi-VN", {
     timeZone: SCHOOL_TIME_ZONE,
-    weekday: "short",
+    weekday: "long",
     day: "2-digit",
-    month: "short",
+    month: "2-digit",
     year: "numeric",
   }).format(new Date(instant));
 }

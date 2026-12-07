@@ -11,16 +11,16 @@ export function ChangePasswordForm({ required }: { required: boolean }) {
       {state && !state.ok && <Alert>{state.error}</Alert>}
       {state?.ok && <Alert tone="green">{state.message}</Alert>}
       <input type="hidden" name="required" value={required ? "1" : "0"} />
-      <Field label="Current password" name="current">
+      <Field label="Mật khẩu hiện tại" name="current">
         <input id="current" name="current" type="password" className="field" autoComplete="current-password" required maxLength={128} />
       </Field>
-      <Field label="New password" name="password" hint="At least 8 characters, with letters and numbers.">
+      <Field label="Mật khẩu mới" name="password" hint="Ít nhất 8 ký tự, gồm cả chữ và số.">
         <input id="password" name="password" type="password" className="field" autoComplete="new-password" required minLength={8} maxLength={128} />
       </Field>
-      <Field label="Confirm new password" name="confirm">
+      <Field label="Nhập lại mật khẩu mới" name="confirm">
         <input id="confirm" name="confirm" type="password" className="field" autoComplete="new-password" required minLength={8} maxLength={128} />
       </Field>
-      <Button type="submit" disabled={pending} className="w-full">{pending ? "Saving…" : "Change password"}</Button>
+      <Button type="submit" disabled={pending} className="w-full">{pending ? "Đang lưu…" : "Đổi mật khẩu"}</Button>
     </form>
   );
 }

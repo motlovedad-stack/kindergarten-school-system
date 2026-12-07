@@ -1,6 +1,6 @@
 import type {
   AdminAudit, Attendance, AttendanceAudit, PayrollSummary, SchoolClass, SchoolSettings,
-  Staff, Student, User,
+  Staff, Student, User, StudentAttendance, Invoice,
 } from "../domain/types";
 
 export interface EntityRepo<T> {
@@ -43,4 +43,6 @@ export interface Repositories {
   classes: EntityRepo<SchoolClass>;
   settings: SettingsRepo;
   payroll: EntityRepo<PayrollSummary> & { createMany(rows: PayrollSummary[]): Promise<void> };
+  studentAttendance: EntityRepo<StudentAttendance> & { createMany(rows: StudentAttendance[]): Promise<void> };
+  invoices: EntityRepo<Invoice> & { createMany(rows: Invoice[]): Promise<void> };
 }

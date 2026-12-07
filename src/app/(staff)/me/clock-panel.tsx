@@ -26,11 +26,11 @@ function readLocation(): Promise<GpsReading> {
 }
 
 const LOCATION_HELP: Record<string, string> = {
-  permission_denied: "Location permission was denied. Your attendance was still saved and will be reviewed. To allow location next time, enable it for this site in your browser settings.",
-  timeout: "Your phone took too long to find your location. Your attendance was saved and will be reviewed.",
-  position_unavailable: "Your phone could not determine its location. Your attendance was saved and will be reviewed.",
-  insecure_context: "Location needs a secure (https) connection. Your attendance was saved without location.",
-  unsupported: "This browser does not support location. Your attendance was saved without location.",
+  permission_denied: "Bạn đã từ chối quyền vị trí. Chấm công vẫn được lưu và sẽ được duyệt. Để cho phép lần sau, hãy bật vị trí cho trang này trong cài đặt trình duyệt.",
+  timeout: "Điện thoại tìm vị trí quá lâu. Chấm công đã được lưu và sẽ được duyệt.",
+  position_unavailable: "Điện thoại không xác định được vị trí. Chấm công đã được lưu và sẽ được duyệt.",
+  insecure_context: "Định vị cần kết nối bảo mật (https). Chấm công đã được lưu không kèm vị trí.",
+  unsupported: "Trình duyệt không hỗ trợ định vị. Chấm công đã được lưu không kèm vị trí.",
 };
 
 export function ClockPanel({
@@ -78,7 +78,7 @@ export function ClockPanel({
         router.refresh();
       } else if (!res.ok) setError(res.error);
     } catch {
-      setError("Could not reach the server. Check your internet connection and try again.");
+      setError("Không kết nối được máy chủ. Kiểm tra mạng và thử lại.");
     } finally {
       busy.current = false;
       setPhase("idle");
@@ -86,7 +86,7 @@ export function ClockPanel({
   }
 
   const working = !!active;
-  const statusText = working ? `Working since ${vnTime(active!.clockIn)}` : completedMinutesToday > 0 ? "Clocked out" : "Not clocked in";
+  const statusText = working ? `Đang làm từ ${vnTime(active!.clockIn)}` : completedMinutesToday > 0 ? "Đã về" : "Chưa chấm công";
 
   return (
     <div className="space-y-4">
@@ -96,25 +96,25 @@ export function ClockPanel({
           <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight" suppressHydrationWarning aria-live="off">
             {now ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(now) : "--:--:--"}
           </p>
-          <p className="text-xs text-brand-100">Vietnam time</p>
+          <p className="text-xs text-brand-100">Giờ Việt Nam</p>
         </div>
         <div className="grid grid-cols-2 divide-x divide-slate-100">
           <div className="px-5 py-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Status</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Trạng thái</p>
             <p className={cx("mt-1 flex items-center gap-2 font-semibold", working ? "text-emerald-700" : "text-slate-700")}>
               <span className={cx("h-2.5 w-2.5 rounded-full", working ? "animate-pulse bg-emerald-500" : "bg-slate-300")} />
               {statusText}
             </p>
           </div>
           <div className="px-5 py-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Worked today</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Đã làm hôm nay</p>
             <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{formatMinutes(todayTotal)}</p>
           </div>
         </div>
       </Card>
 
       {!schoolConfigured && (
-        <Alert tone="amber">The school location has not been set up yet, so distance cannot be checked. Your attendance will still be saved.</Alert>
+        <Alert tone="amber">Trường chưa cài đặt vị trí nên chưa kiểm tra được khoảng cách. Chấm công vẫn được lưu.</Alert>
       )}
 
       {error && <Alert>{error}</Alert>}
@@ -122,31 +122,31 @@ export function ClockPanel({
       {result && (
         <Card className={cx("p-4", result.gpsStatus === "verified" ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50")} role="status">
           <p className="text-lg font-bold text-slate-900">
-            {result.alreadyRecorded ? "Already recorded" : result.kind === "in" ? "Clocked in ✓" : "Clocked out ✓"} at {vnTime(result.timestamp)}
+            {result.alreadyRecorded ? "Đã ghi nhận trước đó" : result.kind === "in" ? "Đã chấm công vào ✓" : "Đã chấm công ra ✓"} lúc {vnTime(result.timestamp)}
           </p>
           {result.kind === "out" && result.minutes != null && (
-            <p className="mt-1 text-sm text-slate-700">Total for this shift: <strong>{formatMinutes(result.minutes)}</strong></p>
+            <p className="mt-1 text-sm text-slate-700">Tổng ca này: <strong>{formatMinutes(result.minutes)}</strong></p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <GpsBadge status={result.gpsStatus as GpsStatus} />
-            {result.distance != null && <span className="text-slate-600">{formatDistance(result.distance)} from school</span>}
+            {result.distance != null && <span className="text-slate-600">{formatDistance(result.distance)} từ trường</span>}
           </div>
           {result.locationError && LOCATION_HELP[result.locationError] && (
             <p className="mt-2 text-sm text-amber-900">{LOCATION_HELP[result.locationError]}</p>
           )}
           {result.gpsStatus !== "verified" && !result.locationError && (
-            <p className="mt-2 text-sm text-amber-900">Saved. An administrator will review this record{result.reasons.length ? `: ${result.reasons.join("; ")}` : "."}</p>
+            <p className="mt-2 text-sm text-amber-900">Đã lưu. Quản trị viên sẽ duyệt bản ghi này{result.reasons.length ? `: ${result.reasons.join("; ")}` : "."}</p>
           )}
         </Card>
       )}
 
       {phase === "confirm_out" ? (
         <Card className="space-y-3 p-4">
-          <p className="font-semibold text-slate-900">Clock out now?</p>
-          <p className="text-sm text-slate-500">You have worked {formatMinutes(runningMinutes)} this shift.</p>
+          <p className="font-semibold text-slate-900">Chấm công ra ngay?</p>
+          <p className="text-sm text-slate-500">Ca này bạn đã làm {formatMinutes(runningMinutes)}.</p>
           <div className="grid grid-cols-2 gap-3">
-            <button onClick={() => setPhase("idle")} className="rounded-xl border border-slate-300 bg-white py-4 font-semibold text-slate-700">Cancel</button>
-            <button onClick={() => submit("out")} className="rounded-xl bg-rose-600 py-4 font-semibold text-white">Yes, clock out</button>
+            <button onClick={() => setPhase("idle")} className="rounded-xl border border-slate-300 bg-white py-4 font-semibold text-slate-700">Hủy</button>
+            <button onClick={() => submit("out")} className="rounded-xl bg-rose-600 py-4 font-semibold text-white">Đồng ý, chấm công ra</button>
           </div>
         </Card>
       ) : (
@@ -157,7 +157,7 @@ export function ClockPanel({
             disabled={working || phase !== "idle"}
             className="flex h-20 items-center justify-center gap-3 rounded-2xl bg-brand-600 text-xl font-bold text-white shadow-lg shadow-brand-600/25 transition active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
           >
-            {phase === "locating" && !working ? "Getting location…" : phase === "saving" && !working ? "Saving…" : "Clock in"}
+            {phase === "locating" && !working ? "Đang lấy vị trí…" : phase === "saving" && !working ? "Đang lưu…" : "Chấm công vào"}
           </button>
           <button
             type="button"
@@ -165,14 +165,14 @@ export function ClockPanel({
             disabled={!working || phase !== "idle"}
             className="flex h-20 items-center justify-center gap-3 rounded-2xl bg-rose-600 text-xl font-bold text-white shadow-lg shadow-rose-600/25 transition active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
           >
-            {phase === "locating" && working ? "Getting location…" : phase === "saving" && working ? "Saving…" : "Clock out"}
+            {phase === "locating" && working ? "Đang lấy vị trí…" : phase === "saving" && working ? "Đang lưu…" : "Chấm công ra"}
           </button>
         </div>
       )}
 
       <p className="text-center text-xs text-slate-500">
-        Your location is read once when you tap a button, never in the background.{" "}
-        <Link href="/privacy" className="underline">Learn more</Link>
+        Vị trí chỉ được đọc một lần khi bạn bấm nút, không bao giờ chạy nền.{" "}
+        <Link href="/privacy" className="underline">Tìm hiểu thêm</Link>
       </p>
     </div>
   );

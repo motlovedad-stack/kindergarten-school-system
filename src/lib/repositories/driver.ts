@@ -14,13 +14,13 @@ export interface TableDriver {
 
 export class NotFoundError extends Error {
   constructor(what: string) {
-    super(`${what} not found`);
+    super(`Không tìm thấy ${what}`);
     this.name = "NotFoundError";
   }
 }
 
 export class StorageUnavailableError extends Error {
-  constructor(message = "The data store is temporarily unavailable. Please try again.") {
+  constructor(message = "Hệ thống dữ liệu tạm thời không truy cập được. Vui lòng thử lại.") {
     super(message);
     this.name = "StorageUnavailableError";
   }

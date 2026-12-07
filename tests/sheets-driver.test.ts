@@ -70,8 +70,8 @@ describe("SheetsDriver", () => {
     const hdr = f.tabs.Classes[0] as string[];
     f.tabs.Classes[0] = [...hdr].reverse();
     const repos = createRepositories(d);
-    await repos.classes.create({ class_id: "CLS-1", class_name: "Stars", age_group: "4-5", assigned_teacher: "", status: "active" });
-    await repos.classes.create({ class_id: "CLS-2", class_name: "=HYPERLINK(\"x\")", age_group: "", assigned_teacher: "", status: "active" });
+    await repos.classes.create({ class_id: "CLS-1", class_name: "Stars", age_group: "4-5", assigned_teacher: "", status: "active", default_tuition_fee: 0, default_meal_fee_per_day: 0 });
+    await repos.classes.create({ class_id: "CLS-2", class_name: "=HYPERLINK(\"x\")", age_group: "", assigned_teacher: "", status: "active", default_tuition_fee: 0, default_meal_fee_per_day: 0 });
     expect(f.calls).toContain("append RAW");
     const updated = await repos.classes.update("CLS-2", { class_name: "Moons" });
     expect(updated.class_name).toBe("Moons");

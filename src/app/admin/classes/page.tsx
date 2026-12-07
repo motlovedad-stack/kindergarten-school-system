@@ -2,7 +2,7 @@ import { requirePageActor, services } from "@/lib/session";
 import { Card, PageHeader } from "@/components/ui";
 import { ClassRow } from "./class-row";
 
-export const metadata = { title: "Classes" };
+export const metadata = { title: "Lớp học" };
 
 export default async function ClassesPage() {
   const actor = await requirePageActor("students:manage");
@@ -13,11 +13,11 @@ export default async function ClassesPage() {
   for (const s of students) if (s.status === "active") counts.set(s.class_id, (counts.get(s.class_id) ?? 0) + 1);
   return (
     <>
-      <PageHeader title="Classes" subtitle="Each class can have a main teacher." />
+      <PageHeader title="Lớp học" subtitle="Học phí và tiền ăn của lớp được dùng khi tạo bảng thu phí." />
       <Card className="divide-y divide-slate-100">
         {classes.map((c) => <ClassRow key={c.class_id} c={c} teachers={teachers} count={counts.get(c.class_id) ?? 0} />)}
         <div className="bg-slate-50 p-4">
-          <p className="mb-2 text-sm font-semibold">Add a class</p>
+          <p className="mb-2 text-sm font-semibold">Thêm lớp</p>
           <ClassRow teachers={teachers} count={0} />
         </div>
       </Card>

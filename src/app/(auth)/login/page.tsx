@@ -5,7 +5,7 @@ import { isAdminRole } from "@/lib/domain/permissions";
 import { LoginForm } from "./login-form";
 import { Alert } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Đăng nhập" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await getSessionState();
@@ -13,9 +13,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   return (
     <div className="space-y-4">
-      {sp.expired && <Alert tone="amber">Your session has ended. Please sign in again.</Alert>}
-      {sp.signed_out && <Alert tone="green">You have been signed out.</Alert>}
-      {sp.reset && <Alert tone="green">Password updated. Sign in with your new password.</Alert>}
+      {sp.expired && <Alert tone="amber">Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.</Alert>}
+      {sp.signed_out && <Alert tone="green">Bạn đã đăng xuất.</Alert>}
+      {sp.reset && <Alert tone="green">Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</Alert>}
       <LoginForm />
     </div>
   );

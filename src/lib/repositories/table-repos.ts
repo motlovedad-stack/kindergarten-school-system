@@ -67,6 +67,10 @@ function settingsRepo(driver: TableDriver): SettingsRepo {
           : DEFAULT_SETTINGS.auto_approve_verified,
         work_start_time: map.get("work_start_time") ?? DEFAULT_SETTINGS.work_start_time,
         late_grace_minutes: num("late_grace_minutes", DEFAULT_SETTINGS.late_grace_minutes)!,
+        bank_bin: map.get("bank_bin") ?? "",
+        bank_account_no: map.get("bank_account_no") ?? "",
+        bank_account_name: map.get("bank_account_name") ?? "",
+        default_meal_days_per_month: num("default_meal_days_per_month", DEFAULT_SETTINGS.default_meal_days_per_month)!,
       };
     },
     async save(settings) {
@@ -116,6 +120,15 @@ export function createRepositories(driver: TableDriver): Repositories {
     },
   };
   const payroll = entityRepo<import("../domain/types").PayrollSummary>(driver, TABLES.payroll);
+  const withCreateMany = <T extends object>(schema: TableSchema) => {
+    const repo = entityRepo<T>(driver, schema);
+    return {
+      ...repo,
+      async createMany(rows: T[]) {
+        if (rows.length) await driver.append(schema, rows.map((r) => encodeRow(schema, r as Record<string, unknown>)));
+      },
+    };
+  };
   return {
     users: userRepo,
     staff: entityRepo(driver, TABLES.staff),
@@ -125,6 +138,8 @@ export function createRepositories(driver: TableDriver): Repositories {
     students: entityRepo(driver, TABLES.students),
     classes: entityRepo(driver, TABLES.classes),
     settings: settingsRepo(driver),
+    studentAttendance: withCreateMany<import("../domain/types").StudentAttendance>(TABLES.studentAttendance),
+    invoices: withCreateMany<import("../domain/types").Invoice>(TABLES.invoices),
     payroll: {
       ...payroll,
       async createMany(rows) {

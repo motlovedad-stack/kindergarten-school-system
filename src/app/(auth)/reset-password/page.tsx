@@ -2,7 +2,7 @@ import { ResetForm } from "./reset-form";
 import { Alert, Card } from "@/components/ui";
 import Link from "next/link";
 
-export const metadata = { title: "Choose a new password" };
+export const metadata = { title: "Đặt mật khẩu mới" };
 
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -11,8 +11,8 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   if (!token)
     return (
       <Card className="space-y-4 p-6">
-        <Alert>This reset link is incomplete. Please request a new one.</Alert>
-        <Link href="/forgot-password" className="text-sm font-medium text-brand-700 hover:underline">Request a new link</Link>
+        <Alert>Liên kết đặt lại không hợp lệ. Vui lòng yêu cầu liên kết mới.</Alert>
+        <Link href="/forgot-password" className="text-sm font-medium text-brand-700 hover:underline">Yêu cầu liên kết mới</Link>
       </Card>
     );
   return <ResetForm token={token} />;

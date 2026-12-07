@@ -96,7 +96,7 @@ export interface AttendanceAudit {
 
 export interface AdminAudit {
   audit_id: string;
-  entity_type: "user" | "staff" | "student" | "class" | "settings" | "payroll";
+  entity_type: "user" | "staff" | "student" | "class" | "settings" | "payroll" | "student_attendance" | "invoice";
   entity_id: string;
   action: string;
   old_value: string;
@@ -118,10 +118,15 @@ export interface Student {
   emergency_contact_name: string;
   emergency_contact_phone: string;
   enrollment_date: string;
-  status: "active" | "inactive";
+  /** null = use the class default */
+  custom_tuition_fee: number | null;
+  status: StudentStatus;
   created_at: string;
   updated_at: string;
 }
+
+export const STUDENT_STATUSES = ["active", "paused", "inactive"] as const;
+export type StudentStatus = (typeof STUDENT_STATUSES)[number];
 
 export interface SchoolClass {
   class_id: string;
@@ -129,6 +134,45 @@ export interface SchoolClass {
   age_group: string;
   assigned_teacher: string; // staff_id
   status: "active" | "inactive";
+  default_tuition_fee: number; // VND / month
+  default_meal_fee_per_day: number; // VND / day
+}
+
+export const STUDENT_ATTENDANCE_STATUSES = ["present", "excused_absent", "unexcused_absent"] as const;
+export type StudentAttendanceStatus = (typeof STUDENT_ATTENDANCE_STATUSES)[number];
+
+/** One row per (student_id, date). */
+export interface StudentAttendance {
+  id: string;
+  student_id: string;
+  class_id: string;
+  date: string; // YYYY-MM-DD (Vietnam)
+  status: StudentAttendanceStatus;
+  note: string;
+  marked_by: string; // staff_id
+  updated_at: string;
+}
+
+/** Monthly tuition invoice. One row per (student_id, billing_month). */
+export interface Invoice {
+  id: string;
+  student_id: string;
+  class_id: string;
+  billing_month: string; // YYYY-MM
+  tuition_fee: number;
+  meal_days_standard: number;
+  meal_fee_per_day: number;
+  meal_fee_total: number;
+  prev_month_excused_days: number;
+  meal_deduction_amount: number;
+  other_fee: number;
+  other_fee_note: string;
+  total_amount: number;
+  /** "void" marks an accidental duplicate created by a race; it is hidden and never billed. */
+  status: "unpaid" | "paid" | "void";
+  paid_at: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface PayrollSummary {
@@ -155,6 +199,10 @@ export interface SchoolSettings {
   auto_approve_verified: boolean;
   work_start_time: string; // "HH:MM" or "" (late tracking disabled)
   late_grace_minutes: number;
+  bank_bin: string; // VietQR bank BIN, e.g. 970436 (Vietcombank)
+  bank_account_no: string;
+  bank_account_name: string;
+  default_meal_days_per_month: number;
 }
 
 export const DEFAULT_SETTINGS: SchoolSettings = {
@@ -167,6 +215,10 @@ export const DEFAULT_SETTINGS: SchoolSettings = {
   auto_approve_verified: true,
   work_start_time: "",
   late_grace_minutes: 5,
+  bank_bin: "",
+  bank_account_no: "",
+  bank_account_name: "",
+  default_meal_days_per_month: 22,
 };
 
 /** One GPS reading as reported by the browser. All fields optional: permission may be denied. */

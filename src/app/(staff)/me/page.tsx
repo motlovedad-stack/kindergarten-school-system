@@ -5,7 +5,7 @@ import { ApprovalBadge, GpsBadge } from "@/components/status";
 import { formatMinutes, vnLongDate, vnTime } from "@/lib/domain/time";
 import Link from "next/link";
 
-export const metadata = { title: "Today" };
+export const metadata = { title: "Hôm nay" };
 
 export default async function TeacherDashboard() {
   const actor = await requirePageActor("attendance:self");
@@ -22,10 +22,15 @@ export default async function TeacherDashboard() {
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-100 font-bold text-brand-800">{initials}</div>
         )}
         <div>
-          <p className="text-sm text-slate-500">Hello,</p>
+          <p className="text-sm text-slate-500">Xin chào,</p>
           <p className="text-lg font-bold leading-tight text-slate-900">{actor.full_name}</p>
         </div>
       </div>
+
+      <Link href="/admin/student-attendance" className="flex items-center justify-between rounded-2xl border border-brand-200 bg-brand-50 px-4 py-4 font-semibold text-brand-800 shadow-sm active:scale-[0.99]">
+        <span className="flex items-center gap-3"><span className="text-2xl" aria-hidden>✅</span>Điểm danh học sinh</span>
+        <span aria-hidden>→</span>
+      </Link>
 
       <ClockPanel
         todayLabel={vnLongDate()}
@@ -36,18 +41,18 @@ export default async function TeacherDashboard() {
 
       {d.missingClockOuts.length > 0 && (
         <Card className="border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          You forgot to clock out on {d.missingClockOuts.map((r) => r.attendance_date).join(", ")}. Please tell an administrator your
-          finishing time so they can correct it.
+          Bạn quên chấm công ra ngày {d.missingClockOuts.map((r) => r.attendance_date).join(", ")}. Vui lòng báo giờ về cho quản trị viên
+          để điều chỉnh.
         </Card>
       )}
 
       <Card>
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-          <h2 className="font-semibold">Recent attendance</h2>
-          <Link href="/me/history" className="text-sm font-medium text-brand-700">See all</Link>
+          <h2 className="font-semibold">Chấm công gần đây</h2>
+          <Link href="/me/history" className="text-sm font-medium text-brand-700">Xem tất cả</Link>
         </div>
         {d.history.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-slate-500">No attendance yet.</p>
+          <p className="px-4 py-6 text-center text-sm text-slate-500">Chưa có dữ liệu chấm công.</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {d.history.slice(0, 7).map((r) => (

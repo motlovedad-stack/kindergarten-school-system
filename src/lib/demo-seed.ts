@@ -31,15 +31,15 @@ async function seed() {
   const auth = getAuthProvider();
   const ts = new Date().toISOString();
   const school = { lat: 10.7769, lng: 106.7009 };
-  await repos.settings.save({ ...DEFAULT_SETTINGS, school_name: "Sunshine English Kindergarten", school_latitude: school.lat, school_longitude: school.lng, work_start_time: "07:30" });
+  await repos.settings.save({ ...DEFAULT_SETTINGS, school_name: "Trường Mầm non Sunshine", school_latitude: school.lat, school_longitude: school.lng, work_start_time: "07:30", bank_bin: "970436", bank_account_no: "0123456789", bank_account_name: "TRUONG MAM NON SUNSHINE" });
 
   const people: [string, string, Role, string, number][] = [
-    ["Tran Thi Mai", "principal", "principal", "Principal", 0],
-    ["Le Van Hung", "admin", "admin", "Office Administrator", 0],
-    ["Nguyen Thi Lan", "lan", "teacher", "English Teacher", 150000],
-    ["Pham Minh Anh", "minhanh", "teacher", "English Teacher", 140000],
-    ["Sarah Johnson", "sarah", "teacher", "Native English Teacher", 250000],
-    ["Vo Thi Hoa", "hoa", "teacher", "Teaching Assistant", 90000],
+    ["Trần Thị Mai", "principal", "principal", "Hiệu trưởng", 0],
+    ["Lê Văn Hùng", "admin", "admin", "Quản trị văn phòng", 0],
+    ["Nguyễn Thị Lan", "lan", "teacher", "Giáo viên tiếng Anh", 150000],
+    ["Phạm Minh Anh", "minhanh", "teacher", "Giáo viên tiếng Anh", 140000],
+    ["Sarah Johnson", "sarah", "teacher", "Giáo viên bản ngữ", 250000],
+    ["Võ Thị Hoa", "hoa", "teacher", "Trợ giảng", 90000],
   ];
   const staffList: Staff[] = [];
   for (const [name, username, role, title, rate] of people) {
@@ -53,22 +53,50 @@ async function seed() {
   }
 
   const teachers = staffList.filter((s) => s.role === "teacher");
-  const classNames = [["Sunflowers", "2-3"], ["Rainbows", "3-4"], ["Stars", "4-5"]];
+  const classDefs: [string, string, number, number][] = [
+    ["Mầm (Sunflowers)", "3-4 tuổi", 3500000, 35000],
+    ["Chồi (Rainbows)", "4-5 tuổi", 3800000, 35000],
+    ["Lá (Stars)", "5-6 tuổi", 4000000, 40000],
+  ];
   const classes = [];
-  for (const [i, [n, age]] of classNames.entries()) {
-    const c = { class_id: newId(ID_PREFIX.class), class_name: n, age_group: age, assigned_teacher: teachers[i % teachers.length].staff_id, status: "active" as const };
+  for (const [i, [n, age, fee, meal]] of classDefs.entries()) {
+    const c = { class_id: newId(ID_PREFIX.class), class_name: n, age_group: age, assigned_teacher: teachers[i % teachers.length].staff_id, status: "active" as const, default_tuition_fee: fee, default_meal_fee_per_day: meal };
     await repos.classes.create(c);
     classes.push(c);
   }
-  const first = ["An", "Bao", "Chi", "Dung", "Giang", "Hai", "Khanh", "Linh", "Minh", "Ngoc", "Phuc", "Quynh"];
-  for (let i = 0; i < 12; i++) {
-    await repos.students.create({
-      student_id: newId(ID_PREFIX.student), full_name: `Nguyen ${first[i]}`, date_of_birth: `202${2 + (i % 3)}-0${1 + (i % 9)}-15`,
-      gender: i % 2 ? "female" : "male", class_id: classes[i % 3].class_id, parent_name: `Parent of ${first[i]}`,
-      parent_phone: "0912 345 678", parent_email: "", emergency_contact_name: "Grandparent", emergency_contact_phone: "0987 654 321",
-      enrollment_date: "2026-08-15", status: "active", created_at: ts, updated_at: ts,
-    });
+  const ho = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đặng", "Bùi", "Đỗ", "Hồ"];
+  const dem = ["Minh", "Gia", "Bảo", "Ngọc", "Thảo", "Anh", "Khánh", "Hải"];
+  const ten = ["An", "Bình", "Chi", "Dũng", "Giang", "Hà", "Khôi", "Linh", "Mai", "Nam", "Phúc", "Quân", "Sơn", "Tâm", "Uyên", "Vy", "Yến", "Long", "Trâm", "Đức", "Hân", "Kiên", "Nhi", "Phong", "Thư"];
+  const students = [];
+  for (let i = 0; i < 60; i++) {
+    const cls = classes[i < 25 ? 0 : i < 45 ? 1 : 2];
+    const name = `${ho[i % ho.length]} ${dem[i % dem.length]} ${ten[i % ten.length]}`;
+    const st = {
+      student_id: newId(ID_PREFIX.student), full_name: name, date_of_birth: `202${1 + (i % 3)}-${String(1 + (i % 12)).padStart(2, "0")}-15`,
+      gender: (i % 2 ? "female" : "male") as "female" | "male", class_id: cls.class_id, parent_name: `PH bé ${ten[i % ten.length]}`,
+      parent_phone: `09${String(10000000 + i * 1234567).slice(0, 8)}`, parent_email: "", emergency_contact_name: "Ông/bà", emergency_contact_phone: "0987 654 321",
+      enrollment_date: "2026-08-15", custom_tuition_fee: i === 3 ? 3000000 : null, status: (i === 59 ? "paused" : "active") as "paused" | "active", created_at: ts, updated_at: ts,
+    };
+    await repos.students.create(st);
+    students.push(st);
   }
+
+  // Student attendance for the previous month (weekdays) with some absences.
+  const today0 = vnDate();
+  const att = [];
+  for (let back = 1; back <= 40; back++) {
+    const date = addDays(today0, -back);
+    if (date >= today0) continue;
+    const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    for (const [i, st] of students.entries()) {
+      if (st.status !== "active") continue;
+      const status = (i + back) % 23 === 0 ? "excused_absent" : (i + back) % 41 === 0 ? "unexcused_absent" : "present";
+      const cls = classes.find((c) => c.class_id === st.class_id)!;
+      att.push({ id: newId("SAT"), student_id: st.student_id, class_id: st.class_id, date, status: status as "present" | "excused_absent" | "unexcused_absent", note: status === "excused_absent" ? "Bé ốm, mẹ báo" : "", marked_by: cls.assigned_teacher, updated_at: `${date}T01:30:00.000Z` });
+    }
+  }
+  await repos.studentAttendance.createMany(att);
 
   // Two weeks of sample attendance for teachers (weekdays), with a few exceptions to review.
   const today = vnDate();

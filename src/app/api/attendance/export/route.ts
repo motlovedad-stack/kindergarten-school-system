@@ -6,9 +6,9 @@ import { addDays, vnDate, vnDateTime } from "@/lib/domain/time";
 import { log, errorInfo } from "@/lib/logger";
 
 const HEADERS = [
-  "Attendance ID", "Staff ID", "Teacher name", "Date", "Clock in (VN)", "Clock out (VN)", "Total minutes", "Total hours",
-  "Clock-in GPS status", "Clock-in distance (m)", "Clock-in accuracy (m)", "Clock-out GPS status", "Clock-out distance (m)",
-  "Clock-out accuracy (m)", "Approval", "Source", "Notes",
+  "Mã chấm công", "Mã nhân sự", "Họ tên", "Ngày", "Giờ vào", "Giờ ra", "Tổng phút", "Tổng giờ",
+  "GPS lúc vào", "Khoảng cách lúc vào (m)", "Sai số lúc vào (m)", "GPS lúc ra", "Khoảng cách lúc ra (m)",
+  "Sai số lúc ra (m)", "Duyệt", "Nguồn", "Ghi chú",
 ];
 
 /** Neutralises spreadsheet formula injection in exported text cells. */
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
 
     if (sp.get("format") === "xlsx") {
       const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet("Attendance");
+      const ws = wb.addWorksheet("Cham cong");
       ws.addRow(HEADERS).font = { bold: true };
       data.forEach((d) => ws.addRow(d));
       ws.columns.forEach((c) => (c.width = 18));
@@ -73,6 +73,6 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     if (e instanceof AuthorizationError) return NextResponse.json({ error: e.message }, { status: 403 });
     log.error("attendance.export_failed", errorInfo(e));
-    return NextResponse.json({ error: "Export failed" }, { status: 500 });
+    return NextResponse.json({ error: "Xuất file thất bại" }, { status: 500 });
   }
 }

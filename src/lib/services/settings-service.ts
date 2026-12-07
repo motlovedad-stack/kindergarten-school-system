@@ -15,7 +15,7 @@ export function settingsService(repos: Repositories) {
       assertCan(actor, "settings:manage");
       const next = parse(settingsSchema, raw);
       if ((next.school_latitude == null) !== (next.school_longitude == null))
-        throw new ValidationError("Enter both latitude and longitude, or neither.");
+        throw new ValidationError("Nhập cả vĩ độ và kinh độ, hoặc để trống cả hai.");
       const current = await repos.settings.get();
       await repos.settings.save(next);
       const d = diff(current, next);

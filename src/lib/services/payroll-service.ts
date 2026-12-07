@@ -44,7 +44,7 @@ export function payrollService(repos: Repositories) {
     async generate(actor: Actor, from: string, to: string) {
       assertCan(actor, "payroll:view");
       const lines = await this.preview(actor, from, to);
-      if (!lines.length) throw new ValidationError("No staff with hours in this period.");
+      if (!lines.length) throw new ValidationError("Không có nhân sự nào có giờ công trong kỳ này.");
       const at = new Date().toISOString();
       const rows: PayrollSummary[] = lines.map((l) => ({
         payroll_id: newId(ID_PREFIX.payroll),
