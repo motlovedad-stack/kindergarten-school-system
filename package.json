@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "sheets:init": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/sheets-init.ts",
-    "create:principal": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/create-principal.ts"
+    "create:principal": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/create-principal.ts",
+    "import:sheets": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/import-sheets-to-supabase.ts"
   },
   "dependencies": {
     "@googleapis/sheets": "^18.1.3",

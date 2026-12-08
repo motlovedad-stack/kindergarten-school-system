@@ -1,6 +1,6 @@
 import "server-only";
 
-export type DataBackend = "memory" | "sheets";
+export type DataBackend = "memory" | "sheets" | "supabase";
 export type AuthBackend = "local" | "supabase";
 
 const isProd = process.env.NODE_ENV === "production";
@@ -13,7 +13,7 @@ function required(name: string): string {
 
 export function dataBackend(): DataBackend {
   const v = (process.env.DATA_BACKEND ?? (isProd ? "sheets" : "memory")) as DataBackend;
-  if (v !== "memory" && v !== "sheets") throw new Error(`Unsupported DATA_BACKEND "${v}"`);
+  if (v !== "memory" && v !== "sheets" && v !== "supabase") throw new Error(`Unsupported DATA_BACKEND "${v}"`);
   if (isProd && v === "memory" && process.env.ALLOW_DEMO_MODE !== "true")
     throw new Error("DATA_BACKEND=memory is not allowed in production");
   return v;
