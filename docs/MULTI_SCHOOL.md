@@ -31,11 +31,15 @@ checks the original data is byte-for-byte the same.
 
 ### Applying to the live database (only with the owner's go-ahead)
 
-1. Back up: export every `public.*` table (row JSON) and keep it with the project files.
+1. Back up: copy every app table into a private schema, e.g.
+   `create schema backup_YYYYMMDD; create table backup_YYYYMMDD.<table> as table public.<table>;`
+   and compare row counts. (That schema is not exposed through the API.)
 2. Apply `supabase/migrations/20261209000000_schools.sql`.
 3. Run `supabase/checks/schools_backfill_check.sql`: `rows_without_school` must be 0 and
    `rows_in_school_1` must equal `total_rows` for every table.
 4. Smoke test the live site: log in, clock in/out, open students, billing and settings.
+
+**Applied to the live database on 2026-12-09** (backup in schema `backup_20261209`, check passed: every row in `SCH-1`).
 
 ### Undo
 
