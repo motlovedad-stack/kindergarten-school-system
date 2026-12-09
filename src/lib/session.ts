@@ -4,6 +4,12 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { DEFAULT_SCHOOL_ID, getDirectory } from "./repositories";
+import { dataAsUser } from "./config";
+import { createRepositories } from "./repositories/table-repos";
+import { ScopedDriver } from "./repositories/scoped-driver";
+import { SupabaseDriver } from "./repositories/supabase/supabase-driver";
+import { supabaseServerClient } from "./auth/supabase/supabase-provider";
+import type { Repositories } from "./repositories/types";
 import { getAuthProvider } from "./auth";
 import { sessionMaxAgeSeconds } from "./config";
 import type { Actor } from "./domain/types";
@@ -108,10 +114,22 @@ export async function requireActor(permission?: Permission): Promise<Actor> {
  * Services for a signed-in person, limited to their current school. Every page, action and route
  * that touches school data must get its services from here, with the actor from requireActor().
  */
+/** One request-scoped Supabase client per request, carrying the signed-in person's login. */
+const userClient = cache(() => supabaseServerClient());
+
+/**
+ * The school's repositories for this request. With DATA_AS_USER they go through the person's own login,
+ * so the database rules apply too; otherwise through the server key (the app's checks only).
+ */
+const requestRepos = cache((schoolId: string): Repositories => {
+  if (!dataAsUser()) return getDirectory().reposFor(schoolId);
+  return createRepositories(new ScopedDriver(new SupabaseDriver({ cacheTtlMs: 0 }, userClient), schoolId));
+});
+
 export function services(actor: Actor) {
   if (!actor?.school_id) throw new AuthorizationError();
   const dir = getDirectory();
-  const repos = dir.reposFor(actor.school_id);
+  const repos = requestRepos(actor.school_id);
   const auth = getAuthProvider();
   return {
     attendance: attendanceService(repos),

@@ -39,6 +39,19 @@ export function multiSchoolEnabled(): boolean {
   return on;
 }
 
+/**
+ * Normal screens read and write with the signed-in person's own Supabase login, so the database's
+ * per-school rules (supabase/migrations/*_school_rls.sql) apply on top of the app's own checks.
+ * Sign-in, password reset, account creation and the daily keep-alive still use the server's master key.
+ * Needs the Supabase data and auth backends, and the school rules applied to the database first.
+ */
+export function dataAsUser(): boolean {
+  const on = (process.env.DATA_AS_USER ?? "").trim().toLowerCase() === "true";
+  if (on && (dataBackend() !== "supabase" || authBackend() !== "supabase"))
+    throw new Error("DATA_AS_USER=true needs DATA_BACKEND=supabase and AUTH_PROVIDER=supabase");
+  return on;
+}
+
 export function sheetsConfig() {
   return {
     spreadsheetId: required("GOOGLE_SPREADSHEET_ID"),
