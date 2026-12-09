@@ -6,8 +6,8 @@ import { sqlTable } from "./sql";
 import { log } from "../../logger";
 
 export interface SupabaseDataConfig {
-  url: string;
-  serviceRoleKey: string;
+  url?: string;
+  serviceRoleKey?: string;
   /** Short per-instance read cache. Writes from this instance clear it immediately. */
   cacheTtlMs?: number;
 }
@@ -16,16 +16,25 @@ const PAGE = 1000; // PostgREST returns at most 1000 rows per request by default
 
 /** Stores each Sheet tab as a Postgres table with the same columns. Server only (service role). */
 export class SupabaseDriver implements TableDriver {
-  private db: SupabaseClient;
+  private client: SupabaseClient | (() => Promise<SupabaseClient>);
   private cache = new Map<string, { at: number; rows: Promise<RawRow[]> }>();
   private ttl: number;
 
-  constructor(cfg: SupabaseDataConfig, client?: SupabaseClient) {
+  /**
+   * `client` may be a ready client or a function returning one (used for the signed-in person's own
+   * request-scoped client, so the database rules apply). Without one, the service-role client is used.
+   */
+  constructor(cfg: SupabaseDataConfig, client?: SupabaseClient | (() => Promise<SupabaseClient>)) {
     this.ttl = cfg.cacheTtlMs ?? 2000;
-    this.db = client ?? createClient(cfg.url, cfg.serviceRoleKey, {
+    if (!client && (!cfg.url || !cfg.serviceRoleKey)) throw new Error("SupabaseDriver needs a client or url + serviceRoleKey");
+    this.client = client ?? createClient(cfg.url!, cfg.serviceRoleKey!, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
     });
+  }
+
+  private async db(): Promise<SupabaseClient> {
+    return typeof this.client === "function" ? this.client() : this.client;
   }
 
   private fail(op: string, t: TableSchema, error: { message: string; code?: string }): never {
@@ -36,7 +45,7 @@ export class SupabaseDriver implements TableDriver {
   private async fetchAll(t: TableSchema, schoolId?: string): Promise<RawRow[]> {
     const out: RawRow[] = [];
     for (let from = 0; ; from += PAGE) {
-      let query = this.db.from(sqlTable(t)).select("*");
+      let query = (await this.db()).from(sqlTable(t)).select("*");
       if (schoolId) query = query.eq("school_id", schoolId);
       const { data, error } = await query
         .order(t.idColumn, { ascending: true })
@@ -88,14 +97,14 @@ export class SupabaseDriver implements TableDriver {
 
   async append(t: TableSchema, rows: RawRow[]) {
     if (!rows.length) return;
-    const { error } = await this.db.from(sqlTable(t)).insert(rows.map((r) => this.toDb(t, r)));
+    const { error } = await (await this.db()).from(sqlTable(t)).insert(rows.map((r) => this.toDb(t, r)));
     this.invalidate(t);
     if (error) this.fail("append", t, error);
   }
 
   async updateById(t: TableSchema, id: string, row: RawRow, opts?: { schoolId?: string }) {
     if (t.appendOnly) throw new Error(`${t.name} is append-only`);
-    let query = this.db.from(sqlTable(t)).update(this.toDb(t, row)).eq(t.idColumn, id);
+    let query = (await this.db()).from(sqlTable(t)).update(this.toDb(t, row)).eq(t.idColumn, id);
     if (opts?.schoolId) query = query.eq("school_id", opts.schoolId);
     const { data, error } = await query.select(t.idColumn);
     this.invalidate(t);
@@ -106,7 +115,7 @@ export class SupabaseDriver implements TableDriver {
   /** Bulk upsert by id. Used only by the one-time import. */
   async upsert(t: TableSchema, rows: RawRow[]) {
     for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await this.db
+      const { error } = await (await this.db())
         .from(sqlTable(t))
         .upsert(rows.slice(i, i + 500).map((r) => this.toDb(t, r)), { onConflict: t.idColumn });
       if (error) this.fail("upsert", t, error);

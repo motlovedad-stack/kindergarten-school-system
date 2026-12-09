@@ -75,3 +75,49 @@ refused (linking an existing login to a new school comes with onboarding), and t
 
 Tests: `tests/multi-school.test.ts` (scoped driver, every service kept inside its school, sign-in rules,
 shared-login protection, Supabase query filters and cache).
+
+## Phase 3: the database keeps schools apart too (switch: `DATA_AS_USER`)
+
+`supabase/migrations/20261210000000_school_rls.sql` adds row level security rules for every table, plus
+guard triggers for what rules cannot express. They apply to a signed-in person's own login
+(role `authenticated`); the server's master key is not affected, so applying the migration changes
+nothing until `DATA_AS_USER=true`.
+
+A person's login token is also in their browser, so the rules never let it do more than the app's own
+screens allow that person:
+
+| Who | Can read | Can write |
+|---|---|---|
+| Anyone signed out | nothing | nothing |
+| Principal / admin | everything at their school | their school's data; only a principal manages principal accounts |
+| Teacher | own account, own staff record, own attendance, school settings, their classes' classes/students/student attendance | clock in/out for themselves at the current time (no self-approval unless both GPS checks were verified), their classes' attendance for the last 7 days in their own name, their own "must change password" flag, audit entries in their own name |
+
+Nobody can delete rows or move a row to another school. Helper functions live in the `app_private`
+schema, which the Data API does not expose.
+
+With `DATA_AS_USER=true`, `services(actor)` builds that request's repositories on the person's own
+request-scoped Supabase client (`supabaseServerClient()`). Sign-in, password reset, the school look-up
+at sign-in, staff account creation in Supabase Auth and the keep-alive job keep using the master key.
+
+### Tests
+
+- `scripts/test-school-rls.sh`: 48 checks on a local Postgres that imitates Supabase (roles and
+  `auth.uid()`): school separation, every teacher limit, principal-only rules, master key unaffected, undo
+  and re-apply.
+- `tests/rls-flows.test.ts`: the app's real services (staff creation, settings, classes, students,
+  clock-in/out, class attendance, password change, attendance review, billing, payroll) running through
+  the rules as each person. Needs a local Postgres:
+  `RLS_TEST_PG="postgres://postgres@localhost/postgres?host=/tmp/pg&port=5433" npx vitest run tests/rls-flows.test.ts`
+
+### Going live (only with the owner's go-ahead)
+
+1. Apply `20261210000000_school_rls.sql`. The live app keeps using the master key, so nothing changes yet.
+   Run Supabase's security advisor.
+2. Set `DATA_AS_USER=true` in Vercel (Production) and redeploy. Sign in as a principal and a teacher and
+   try clock-in/out, class attendance, students, billing and settings.
+
+Undo: remove `DATA_AS_USER` and redeploy (immediate). Then, if wanted, run
+`supabase/rollback/20261210000000_school_rls_down.sql`.
+
+Known small difference with `DATA_AS_USER=true`: on the class attendance sheet a teacher sees "last saved
+by" only when they saved it themselves, because teachers cannot read other staff records.
