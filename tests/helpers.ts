@@ -87,7 +87,7 @@ export async function addStaff(
   };
   await repos.staff.create(staff);
   await repos.users.create(user);
-  return { user_id: user.user_id, staff_id: staff.staff_id, role, email: staff.email, username: staff.username, full_name: staff.full_name };
+  return { school_id: "SCH-1", user_id: user.user_id, staff_id: staff.staff_id, role, email: staff.email, username: staff.username, full_name: staff.full_name };
 }
 
 export const SCHOOL = { lat: 10.7769, lng: 106.7009 }; // central Ho Chi Minh City

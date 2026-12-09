@@ -234,6 +234,8 @@ export interface GpsReading {
 
 /** The authenticated actor performing an operation. */
 export interface Actor {
+  /** The school this session is working in. All data access is limited to it. */
+  school_id: string;
   user_id: string;
   staff_id: string;
   role: Role;

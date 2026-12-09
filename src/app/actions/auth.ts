@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getSessionState, requireActor, runAction, services, type ActionResult } from "@/lib/session";
+import { authServices, getSessionState, rememberSchool, rememberedSchool, requireActor, runAction, services, type ActionResult } from "@/lib/session";
 import { isAdminRole } from "@/lib/domain/permissions";
 import { ensureDemoData } from "@/lib/demo-seed";
 import { getT } from "@/lib/i18n/server";
@@ -16,14 +16,15 @@ export async function loginAction(_prev: ActionResult | null, form: FormData): P
   await ensureDemoData();
   const identifier = String(form.get("identifier") ?? "");
   const password = String(form.get("password") ?? "");
-  const res = await services().account.login(identifier, password, await clientKey());
+  const res = await authServices().account.login(identifier, password, await clientKey(), await rememberedSchool());
   if (!res.ok) return { ok: false, error: (await getT())(res.error) };
+  await rememberSchool(res.schoolId);
   if (res.mustChangePassword) redirect("/account/password?required=1");
   redirect(isAdminRole(res.role) ? "/admin" : "/me");
 }
 
 export async function logoutAction() {
-  await services().auth.signOut();
+  await authServices().auth.signOut();
   redirect("/login?signed_out=1");
 }
 
@@ -31,7 +32,7 @@ export async function forgotPasswordAction(_prev: ActionResult | null, form: For
   const identifier = String(form.get("identifier") ?? "").slice(0, 200);
   return runAction(
     "forgot_password",
-    () => services().account.requestPasswordReset(identifier),
+    () => authServices().account.requestPasswordReset(identifier),
     "Nếu tài khoản có e-mail đã đăng ký, chúng tôi đã gửi liên kết đặt lại mật khẩu. Nhân sự không có e-mail vui lòng nhờ quản trị viên đặt lại mật khẩu.",
   );
 }
@@ -39,7 +40,7 @@ export async function forgotPasswordAction(_prev: ActionResult | null, form: For
 export async function resetPasswordAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const token = String(form.get("token") ?? "");
   const res = await runAction("reset_password", () =>
-    services().account.completePasswordReset(token, String(form.get("password") ?? ""), String(form.get("confirm") ?? "")),
+    authServices().account.completePasswordReset(token, String(form.get("password") ?? ""), String(form.get("confirm") ?? "")),
   );
   if (res.ok) redirect("/login?reset=1");
   return res;
@@ -48,7 +49,7 @@ export async function resetPasswordAction(_prev: ActionResult | null, form: Form
 export async function changePasswordAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const res = await runAction("change_password", async () => {
     const actor = await requireActor();
-    await services().account.changePassword(actor, String(form.get("current") ?? ""), String(form.get("password") ?? ""), String(form.get("confirm") ?? ""));
+    await services(actor).account.changePassword(actor, String(form.get("current") ?? ""), String(form.get("password") ?? ""), String(form.get("confirm") ?? ""));
     return actor.role;
   }, "Đã đổi mật khẩu.");
   if (res.ok && form.get("required") === "1") {

@@ -16,9 +16,9 @@ export default async function TeacherDashboard() {
   const t = await getT();
   const locale = LOCALE[await getLang()];
   const actor = await requirePageActor("attendance:self");
-  const d = await services().attendance.myDashboard(actor);
+  const d = await services(actor).attendance.myDashboard(actor);
   const initials = actor.full_name.split(" ").filter(Boolean).slice(-2).map((p) => p[0]).join("").toUpperCase();
-  const staff = await services().repos.staff.findById(actor.staff_id);
+  const staff = await services(actor).repos.staff.findById(actor.staff_id);
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">

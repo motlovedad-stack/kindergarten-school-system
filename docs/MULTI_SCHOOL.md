@@ -46,3 +46,32 @@ checks the original data is byte-for-byte the same.
 Run `supabase/rollback/20261209000000_schools_down.sql`. It refuses to run if any row belongs to a school
 other than `SCH-1`, then drops the new columns, indexes and the `schools` table. Existing data is not
 changed.
+
+## Phase 2: the app is school-aware (switch: `MULTI_SCHOOL`)
+
+With `MULTI_SCHOOL` unset or `false` the app behaves exactly as before (one school, School #1).
+With `MULTI_SCHOOL=true`:
+
+- **One place does the separation.** `src/lib/repositories/scoped-driver.ts` wraps the storage driver for
+  one school: reads return only that school's rows (Supabase filters with `school_id = ...` in the query,
+  and the wrapper filters again in memory), new rows are stamped with the school, and an update of another
+  school's row is refused as "not found". Rows without a `school_id` count as School #1.
+- **Sessions carry a school.** `Actor.school_id` is set in `getSessionState()` from the person's school
+  accounts (`public.users` rows for their login). The `sms_school` cookie only picks among schools the
+  person really belongs to; it never grants access.
+- **Every request uses `services(actor)`**, which hands out that school's repositories. Sign-in and
+  password-reset flows use `authServices()`, which looks a login up across schools through
+  `src/lib/repositories/directory.ts` (the only cross-school read) and then writes in the person's school.
+- **Sign-in:** e-mail always works. A username that exists in two schools for two different people asks
+  the person to use their e-mail. A person in several schools gets the school they used last on that
+  device, else the first one (a school picker comes in Phase 4).
+- **Shared logins are protected.** If a person's login is also used at another school, a school admin
+  cannot reset their password or change their e-mail, and deactivating them only blocks this school.
+- The Supabase read cache is kept per table and per school.
+- `MULTI_SCHOOL=true` is refused with the Google Sheets backend (it has no school column).
+
+Known limits until Phase 4: adding a staff member whose e-mail already has a login at another school is
+refused (linking an existing login to a new school comes with onboarding), and there is no school picker yet.
+
+Tests: `tests/multi-school.test.ts` (scoped driver, every service kept inside its school, sign-in rules,
+shared-login protection, Supabase query filters and cache).

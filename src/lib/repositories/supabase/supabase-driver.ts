@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { TableDriver } from "../driver";
+import type { ReadOpts, TableDriver } from "../driver";
 import { NotFoundError, StorageUnavailableError } from "../driver";
 import type { RawRow, TableSchema } from "../schema";
 import { sqlTable } from "./sql";
@@ -33,12 +33,12 @@ export class SupabaseDriver implements TableDriver {
     throw new StorageUnavailableError();
   }
 
-  private async fetchAll(t: TableSchema): Promise<RawRow[]> {
+  private async fetchAll(t: TableSchema, schoolId?: string): Promise<RawRow[]> {
     const out: RawRow[] = [];
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await this.db
-        .from(sqlTable(t))
-        .select("*")
+      let query = this.db.from(sqlTable(t)).select("*");
+      if (schoolId) query = query.eq("school_id", schoolId);
+      const { data, error } = await query
         .order(t.idColumn, { ascending: true })
         .range(from, from + PAGE - 1);
       if (error) this.fail("read", t, error);
@@ -48,43 +48,57 @@ export class SupabaseDriver implements TableDriver {
     return out;
   }
 
-  async readAll(t: TableSchema, opts?: { fresh?: boolean }) {
-    const hit = this.cache.get(t.name);
+  /** Cache entries are per table AND per school, so one school's rows are never served to another. */
+  private cacheKey(t: TableSchema, schoolId?: string) {
+    return `${t.name}|${schoolId ?? "*"}`;
+  }
+
+  /** A write to a table drops every cached read of that table, for all schools. */
+  private invalidate(t: TableSchema) {
+    for (const k of this.cache.keys()) if (k.startsWith(`${t.name}|`)) this.cache.delete(k);
+  }
+
+  async readAll(t: TableSchema, opts?: ReadOpts) {
+    const key = this.cacheKey(t, opts?.schoolId);
+    const hit = this.cache.get(key);
     let rows: Promise<RawRow[]>;
     if (!opts?.fresh && hit && Date.now() - hit.at < this.ttl) rows = hit.rows;
     else {
-      rows = this.fetchAll(t);
-      this.cache.set(t.name, { at: Date.now(), rows });
-      rows.catch(() => this.cache.delete(t.name));
+      rows = this.fetchAll(t, opts?.schoolId);
+      this.cache.set(key, { at: Date.now(), rows });
+      rows.catch(() => this.cache.delete(key));
     }
     return (await rows).map((r) => ({ ...r }));
   }
 
-  /** Sheet code writes "" for empty numbers; Postgres wants null. */
+  /**
+   * Sheet code writes "" for empty numbers; Postgres wants null.
+   * school_id is not part of the shared table schemas; it is sent only when the row carries one
+   * (ScopedDriver stamps it). Otherwise the column is left out and the database default applies.
+   */
   private toDb(t: TableSchema, row: RawRow): RawRow {
     const out: RawRow = {};
     for (const [col, type] of Object.entries(t.columns)) {
       const v = row[col];
       out[col] = type === "nullable_number" && (v === "" || v == null) ? null : (v ?? (type === "string" ? "" : null));
     }
+    if (row.school_id != null && row.school_id !== "") out.school_id = String(row.school_id);
     return out;
   }
 
   async append(t: TableSchema, rows: RawRow[]) {
     if (!rows.length) return;
     const { error } = await this.db.from(sqlTable(t)).insert(rows.map((r) => this.toDb(t, r)));
-    this.cache.delete(t.name);
+    this.invalidate(t);
     if (error) this.fail("append", t, error);
   }
 
-  async updateById(t: TableSchema, id: string, row: RawRow) {
+  async updateById(t: TableSchema, id: string, row: RawRow, opts?: { schoolId?: string }) {
     if (t.appendOnly) throw new Error(`${t.name} is append-only`);
-    const { data, error } = await this.db
-      .from(sqlTable(t))
-      .update(this.toDb(t, row))
-      .eq(t.idColumn, id)
-      .select(t.idColumn);
-    this.cache.delete(t.name);
+    let query = this.db.from(sqlTable(t)).update(this.toDb(t, row)).eq(t.idColumn, id);
+    if (opts?.schoolId) query = query.eq("school_id", opts.schoolId);
+    const { data, error } = await query.select(t.idColumn);
+    this.invalidate(t);
     if (error) this.fail("update", t, error);
     if (!data || data.length === 0) throw new NotFoundError(`${t.name} ${id}`);
   }
@@ -97,6 +111,6 @@ export class SupabaseDriver implements TableDriver {
         .upsert(rows.slice(i, i + 500).map((r) => this.toDb(t, r)), { onConflict: t.idColumn });
       if (error) this.fail("upsert", t, error);
     }
-    this.cache.delete(t.name);
+    this.invalidate(t);
   }
 }

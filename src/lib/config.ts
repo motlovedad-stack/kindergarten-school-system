@@ -27,6 +27,18 @@ export function authBackend(): AuthBackend {
   return v;
 }
 
+/**
+ * Multi-school switch. Off (the default): the app behaves exactly as a single-school app.
+ * On: every signed-in request only sees and writes the data of the person's current school.
+ * Needs a backend that stores school_id (Supabase, or memory for tests/dev). The Google Sheets
+ * backend has no school column, so new schools' rows would lose their label: refuse that.
+ */
+export function multiSchoolEnabled(): boolean {
+  const on = (process.env.MULTI_SCHOOL ?? "").trim().toLowerCase() === "true";
+  if (on && dataBackend() === "sheets") throw new Error("MULTI_SCHOOL=true needs DATA_BACKEND=supabase (or memory), not sheets");
+  return on;
+}
+
 export function sheetsConfig() {
   return {
     spreadsheetId: required("GOOGLE_SPREADSHEET_ID"),

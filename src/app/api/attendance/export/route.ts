@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     const headers = HEADERS.map((h) => t(h));
     const sp = req.nextUrl.searchParams;
     const today = vnDate();
-    const svc = services();
+    const svc = services(actor);
     const f = {
       from: sp.get("from") || addDays(today, -30),
       to: sp.get("to") || today,

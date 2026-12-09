@@ -15,7 +15,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const actor = await requirePageActor("staff:manage");
   const sp = await searchParams;
   const showInactive = sp.show === "all";
-  const list = (await services().staff.list(actor)).filter((s) => showInactive || s.employment_status === "active");
+  const list = (await services(actor).staff.list(actor)).filter((s) => showInactive || s.employment_status === "active");
   return (
     <>
       <PageHeader
