@@ -18,7 +18,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const month = sp.month && isMonth(sp.month) ? sp.month : vnDate().slice(0, 7);
   const status = sp.status === "paid" || sp.status === "unpaid" ? sp.status : "";
-  const data = await services().billing.list(actor, { month, classId: sp.class || undefined, status });
+  const data = await services(actor).billing.list(actor, { month, classId: sp.class || undefined, status });
   const mm = `${month.slice(5, 7)}/${month.slice(0, 4)}`;
   return (
     <>

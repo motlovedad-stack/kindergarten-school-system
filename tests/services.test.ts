@@ -244,7 +244,7 @@ describe("staff and accounts", () => {
     const admin = await addStaff(repos, "admin");
     const staff = await staffService(repos, auth).create(admin, input());
     const user = (await repos.users.findByStaffId(staff.staff_id))!;
-    const actor = { user_id: user.user_id, staff_id: staff.staff_id, role: "teacher" as const, email: user.email, username: user.username, full_name: staff.full_name };
+    const actor = { school_id: "SCH-1", user_id: user.user_id, staff_id: staff.staff_id, role: "teacher" as const, email: user.email, username: user.username, full_name: staff.full_name };
     const acc = accountService(repos, auth);
     await expect(acc.changePassword(actor, "wrong", "NewPass123", "NewPass123")).rejects.toBeInstanceOf(ValidationError);
     await acc.changePassword(actor, "Welcome123", "NewPass123", "NewPass123");

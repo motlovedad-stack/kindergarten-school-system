@@ -28,7 +28,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     gps: sp.gps || undefined,
     approval: sp.approval || undefined,
   };
-  const svc = services();
+  const svc = services(actor);
   const [rows, staff] = await Promise.all([svc.attendance.list(actor, f), svc.repos.staff.list()]);
   const name = new Map(staff.map((s) => [s.staff_id, s.full_name]));
   const qs = new URLSearchParams(Object.entries({ from: f.from, to: f.to, staff: f.staffId ?? "", status: f.status ?? "", gps: f.gps ?? "", approval: f.approval ?? "" }).filter(([, v]) => v)).toString();

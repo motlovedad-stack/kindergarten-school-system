@@ -11,7 +11,7 @@ export async function generateMetadata() {
 export default async function ClassesPage() {
   const t = await getT();
   const actor = await requirePageActor("students:manage");
-  const svc = services();
+  const svc = services(actor);
   const [classes, staff, students] = await Promise.all([svc.students.listClasses(actor), svc.repos.staff.list(), svc.repos.students.list()]);
   const teachers = staff.filter((s) => s.employment_status === "active").map((s) => ({ id: s.staff_id, name: s.full_name }));
   const counts = new Map<string, number>();

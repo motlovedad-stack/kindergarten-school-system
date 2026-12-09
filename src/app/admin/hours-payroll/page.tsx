@@ -17,7 +17,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   const today = vnDate();
   const from = sp.from ?? monthStart(today);
   const to = sp.to ?? today;
-  const svc = services().payroll;
+  const svc = services(actor).payroll;
   let lines: Awaited<ReturnType<typeof svc.preview>> = [];
   let error = "";
   try {
@@ -25,7 +25,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   } catch (e) {
     error = e instanceof Error ? e.message : t("Khoảng ngày không hợp lệ");
   }
-  const [overview, history, allStaff] = await Promise.all([svc.hoursOverview(actor), svc.history(actor), services().repos.staff.list()]);
+  const [overview, history, allStaff] = await Promise.all([svc.hoursOverview(actor), svc.history(actor), services(actor).repos.staff.list()]);
   const totals = lines.reduce((t, l) => ({ approved: t.approved + l.hours.approvedMinutes, total: t.total + l.hours.totalMinutes, pending: t.pending + l.hours.pendingRecords, salary: t.salary + l.estimatedSalary }), { approved: 0, total: 0, pending: 0, salary: 0 });
   const names = new Map(allStaff.map((s) => [s.staff_id, s.full_name]));
   return (

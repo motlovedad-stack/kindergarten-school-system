@@ -16,7 +16,7 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
   const t = await getT();
   const actor = await requirePageActor("student_attendance:take");
   const sp = await searchParams;
-  const s = await services().studentAttendance.sheet(actor, sp.class, sp.date);
+  const s = await services(actor).studentAttendance.sheet(actor, sp.class, sp.date);
   const today = vnDate();
   return (
     <div className="mx-auto max-w-2xl">

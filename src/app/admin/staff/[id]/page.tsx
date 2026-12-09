@@ -19,7 +19,7 @@ export default async function EditStaffPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   let s;
   try {
-    s = await services().staff.get(actor, id);
+    s = await services(actor).staff.get(actor, id);
   } catch (e) {
     if (e instanceof NotFoundError) notFound();
     throw e;

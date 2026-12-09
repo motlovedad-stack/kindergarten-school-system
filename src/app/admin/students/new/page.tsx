@@ -12,7 +12,7 @@ export async function generateMetadata() {
 export default async function NewStudent() {
   const t = await getT();
   const actor = await requirePageActor("students:manage");
-  const classes = (await services().students.listClasses(actor)).filter((c) => c.status === "active");
+  const classes = (await services(actor).students.listClasses(actor)).filter((c) => c.status === "active");
   return (
     <>
       <PageHeader title={t("Thêm học sinh")} actions={<Link href="/admin/students" className="text-sm font-medium text-brand-700">{t("← Quay lại")}</Link>} />

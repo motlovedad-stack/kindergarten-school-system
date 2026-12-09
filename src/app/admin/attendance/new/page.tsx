@@ -13,7 +13,7 @@ export async function generateMetadata() {
 export default async function NewAttendance() {
   const t = await getT();
   const actor = await requirePageActor("attendance:manage");
-  const staff = (await services().repos.staff.list())
+  const staff = (await services(actor).repos.staff.list())
     .filter((s) => s.employment_status === "active" && (s.staff_id !== actor.staff_id || actor.role === "principal"))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   return (

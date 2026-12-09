@@ -10,12 +10,25 @@ import { INTERNAL_EMAIL_DOMAIN_VALUE } from "./constants";
 import { assertCan, diff } from "./util";
 import { auditAdmin } from "./audit";
 import { log, errorInfo } from "../logger";
+import { singleSchoolDirectory, type Directory } from "../repositories/directory";
+
+const SHARED_LOGIN_ERROR = "Người này cũng làm việc ở trường khác. Họ cần tự đổi mật khẩu hoặc e-mail của mình.";
 
 export interface StaffWithAccount extends Staff {
   account?: User;
 }
 
-export function staffService(repos: Repositories, auth: AuthProvider) {
+export function staffService(repos: Repositories, auth: AuthProvider, dir: Directory = singleSchoolDirectory(repos)) {
+  /**
+   * One login (auth account) can belong to several schools. A school may only change the login itself
+   * (password, e-mail, disabling it) when nobody else shares it; otherwise an admin of one school could
+   * take over the person's access to another school.
+   */
+  async function loginIsShared(authUserId: string, userId: string) {
+    if (!authUserId) return false;
+    return (await dir.memberships((u) => u.auth_user_id === authUserId)).some((m) => m.user.user_id !== userId);
+  }
+
   function assertCanManageRole(actor: Actor, role: Role) {
     if (role === "principal" && !can(actor.role, "staff:manage_principal"))
       throw new AuthorizationError("Chỉ hiệu trưởng mới tạo hoặc sửa được tài khoản hiệu trưởng.");
@@ -121,7 +134,10 @@ export function staffService(repos: Repositories, auth: AuthProvider) {
       const ts = new Date().toISOString();
       if (account) {
         const newEmail = loginEmail(input.email, input.username);
-        if (newEmail !== account.email) await auth.adminUpdateEmail(account.auth_user_id, newEmail);
+        if (newEmail !== account.email) {
+          if (await loginIsShared(account.auth_user_id, account.user_id)) throw new AuthorizationError(SHARED_LOGIN_ERROR);
+          await auth.adminUpdateEmail(account.auth_user_id, newEmail);
+        }
         const updatedUser = await repos.users.update(account.user_id, { email: newEmail, username: input.username, role: input.role, updated_at: ts });
         const du = diff(account, updatedUser);
         if (Object.keys(du.new).length)
@@ -145,7 +161,8 @@ export function staffService(repos: Repositories, auth: AuthProvider) {
       const account = await repos.users.findByStaffId(staffId);
       const ts = new Date().toISOString();
       if (account) {
-        await auth.adminSetDisabled(account.auth_user_id, !active);
+        // A shared login stays usable for the person's other schools; this school's account is still disabled below.
+        if (!(await loginIsShared(account.auth_user_id, account.user_id))) await auth.adminSetDisabled(account.auth_user_id, !active);
         await repos.users.update(account.user_id, { account_status: active ? "active" : "disabled", updated_at: ts });
       }
       await repos.staff.update(staffId, { employment_status: active ? "active" : "inactive", updated_at: ts });
@@ -161,6 +178,7 @@ export function staffService(repos: Repositories, auth: AuthProvider) {
       assertCanManageRole(actor, current.role);
       const account = await repos.users.findByStaffId(staffId);
       if (!account) throw new NotFoundError("tài khoản đăng nhập");
+      if (await loginIsShared(account.auth_user_id, account.user_id)) throw new AuthorizationError(SHARED_LOGIN_ERROR);
       await auth.updatePassword(account.auth_user_id, pw);
       await repos.users.update(account.user_id, { must_change_password: true, updated_at: new Date().toISOString() });
       await auditAdmin(repos, { entity_type: "user", entity_id: account.user_id, action: "admin_password_reset", old: null, new: null, by: actor.user_id });

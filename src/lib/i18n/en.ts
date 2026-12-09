@@ -394,6 +394,8 @@ export const EN: Record<string, string> = {
   "Lớp không tồn tại.": "That class doesn't exist.",
   "Giáo viên không tồn tại.": "That teacher doesn't exist.",
   "Sai tên đăng nhập/e-mail hoặc mật khẩu.": "Incorrect username/e-mail or password.",
+  "Người này cũng làm việc ở trường khác. Họ cần tự đổi mật khẩu hoặc e-mail của mình.": "This person also works at another school. They need to change their own password or e-mail.",
+  "Tên đăng nhập này có ở nhiều trường. Vui lòng đăng nhập bằng e-mail.": "This username is used at more than one school. Please sign in with your e-mail.",
   "Thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.": "Too many attempts. Please wait 15 minutes and try again.",
   "Mật khẩu mới nhập lại không khớp.": "The new passwords do not match.",
   "Hãy chọn mật khẩu khác mật khẩu hiện tại.": "Choose a password different from the current one.",

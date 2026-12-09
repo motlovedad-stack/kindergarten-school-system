@@ -40,7 +40,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const today = vnDate();
   const month = today.slice(0, 7);
-  const svc = services();
+  const svc = services(actor);
   const [head, money, staff] = await Promise.all([
     svc.studentAttendance.dailySummary(actor, today),
     svc.billing.list(actor, { month }),

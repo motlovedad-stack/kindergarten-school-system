@@ -16,7 +16,7 @@ export default async function MyHistory() {
   const t = await getT();
   const locale = LOCALE[await getLang()];
   const actor = await requirePageActor("attendance:self");
-  const d = await services().attendance.myDashboard(actor);
+  const d = await services(actor).attendance.myDashboard(actor);
   const month = summarizeHours(d.records.filter((r) => r.attendance_date >= monthStart(d.today)));
   return (
     <div className="space-y-4">

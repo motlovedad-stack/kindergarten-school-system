@@ -22,7 +22,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const t = await getT();
   const actor = await requirePageActor("students:manage");
   const sp = await searchParams;
-  const svc = services().students;
+  const svc = services(actor).students;
   const status = sp.status ?? "active";
   const [list, classes] = await Promise.all([svc.list(actor, { q: sp.q, classId: sp.class, status: status === "all" ? undefined : status }), svc.listClasses(actor)]);
   const cls = new Map(classes.map((c) => [c.class_id, c.class_name]));

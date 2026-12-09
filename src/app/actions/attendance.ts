@@ -20,7 +20,7 @@ export async function clockAction(kind: "in" | "out", payload: unknown) {
   return runAction<ClockActionData>(`clock_${kind}`, async () => {
     const actor = await requireActor("attendance:self");
     const input = parse(clockSchema, payload);
-    const svc = services().attendance;
+    const svc = services(actor).attendance;
     const res = kind === "in" ? await svc.clockIn(actor, input) : await svc.clockOut(actor, input);
     refresh();
     return {
@@ -43,7 +43,7 @@ function str(form: FormData, k: string) {
 export async function correctAttendanceAction(id: string, _prev: unknown, form: FormData) {
   return runAction("correct_attendance", async () => {
     const actor = await requireActor("attendance:manage");
-    await services().attendance.correct(actor, id, {
+    await services(actor).attendance.correct(actor, id, {
       date: str(form, "date"),
       clockIn: str(form, "clock_in"),
       clockOut: str(form, "clock_out"),
@@ -58,7 +58,7 @@ export async function correctAttendanceAction(id: string, _prev: unknown, form: 
 export async function reviewAttendanceAction(id: string, decision: "approve" | "reject", _prev: unknown, form: FormData) {
   return runAction("review_attendance", async () => {
     const actor = await requireActor("attendance:manage");
-    await services().attendance.review(actor, id, decision, str(form, "reason").slice(0, 500));
+    await services(actor).attendance.review(actor, id, decision, str(form, "reason").slice(0, 500));
     refresh();
   }, decision === "approve" ? "Đã duyệt chấm công." : "Đã từ chối chấm công.");
 }
@@ -66,7 +66,7 @@ export async function reviewAttendanceAction(id: string, decision: "approve" | "
 export async function createManualAttendanceAction(_prev: unknown, form: FormData) {
   return runAction("manual_attendance", async () => {
     const actor = await requireActor("attendance:manage");
-    const r = await services().attendance.createManual(actor, {
+    const r = await services(actor).attendance.createManual(actor, {
       staffId: str(form, "staff_id"),
       date: str(form, "date"),
       clockIn: str(form, "clock_in"),

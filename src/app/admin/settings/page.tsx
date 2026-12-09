@@ -11,7 +11,7 @@ export async function generateMetadata() {
 export default async function SettingsPage() {
   const t = await getT();
   const actor = await requirePageActor("settings:manage");
-  const settings = await services().settings.get(actor);
+  const settings = await services(actor).settings.get(actor);
   return (
     <>
       <PageHeader title={t("Cài đặt")} subtitle={t("Thông tin trường, tài khoản nhận học phí và quy định chấm công.")} />

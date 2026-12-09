@@ -15,7 +15,7 @@ export default async function EditStudent({ params }: { params: Promise<{ id: st
   const t = await getT();
   const actor = await requirePageActor("students:manage");
   const { id } = await params;
-  const svc = services().students;
+  const svc = services(actor).students;
   let student;
   try {
     student = await svc.get(actor, id);

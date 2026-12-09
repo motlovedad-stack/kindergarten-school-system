@@ -42,7 +42,7 @@ export default async function AttendanceDetail({ params }: { params: Promise<{ i
   const { id } = await params;
   let d;
   try {
-    d = await services().attendance.detail(actor, id);
+    d = await services(actor).attendance.detail(actor, id);
   } catch (e) {
     if (e instanceof NotFoundError) notFound();
     throw e;
