@@ -9,6 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t("Quản lý trường mầm non"), template: `%s · ${t("Quản lý trường")}` },
     description: t("Điểm danh, học phí và quản lý trường mầm non"),
     robots: { index: false, follow: false },
+    appleWebApp: { capable: true, title: t("Quản lý trường"), statusBarStyle: "default" },
   };
 }
 

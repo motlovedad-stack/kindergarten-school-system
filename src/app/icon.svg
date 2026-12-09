@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Icon: chữ E ghép từ các dòng danh sách, dòng giữa được đánh dấu">
+<rect x="140" y="120" width="68" height="272" rx="18" fill="#1E40AF"/>
+<rect x="140" y="120" width="222" height="64" rx="18" fill="#1E40AF"/>
+<rect x="140" y="328" width="222" height="64" rx="18" fill="#1E40AF"/>
+<rect x="140" y="224" width="160" height="64" rx="18" fill="#F59E0B"/>
+<path d="M328 258 L348 278 L388 232" fill="none" stroke="#F59E0B" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
