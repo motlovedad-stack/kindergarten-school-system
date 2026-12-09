@@ -33,7 +33,8 @@ export const staffCreateSchema = z.object({
   hourly_rate: z.coerce.number().int("Whole VND only").min(0).max(10_000_000),
   start_date: optionalDate,
   profile_picture_url: z.union([z.string().trim().url().startsWith("https://", "Hãy dùng liên kết https://"), z.literal("")]).optional().default(""),
-  initial_password: passwordSchema,
+  /** Required unless the e-mail already has a login at another school (then that login is added here). */
+  initial_password: z.union([passwordSchema, z.literal("")]).optional().default(""),
 });
 
 export const staffUpdateSchema = staffCreateSchema.omit({ initial_password: true });
@@ -140,6 +141,21 @@ export const dateRangeSchema = z
   .refine((r) => r.from <= r.to, "Ngày bắt đầu phải trước ngày kết thúc");
 
 /** Parses or throws a ValidationError with a readable message and per-field errors. */
+/** Owner console: a new school and its first principal. */
+export const schoolCreateSchema = z.object({
+  name: trimmed(100).min(2, "Vui lòng nhập tên trường"),
+  code: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9-]{1,39}$/, "Mã trường: 2–40 ký tự, gồm chữ không dấu, số hoặc gạch ngang"),
+  principal_name: trimmed(120).min(2, "Vui lòng nhập họ tên"),
+  principal_email: email,
+  principal_username: usernameSchema,
+  /** Only needed when the e-mail has no login yet. */
+  initial_password: z.union([passwordSchema, z.literal("")]).optional().default(""),
+});
+
 export function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
   const res = schema.safeParse(input);
   if (res.success) return res.data;

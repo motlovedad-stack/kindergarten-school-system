@@ -2,15 +2,21 @@
 
 import { refresh } from "next/cache";
 import { requireActor, runAction, services } from "@/lib/session";
+import { getT } from "@/lib/i18n/server";
 
 const formObj = (form: FormData) => Object.fromEntries([...form.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]));
 
 export async function createStaffAction(_prev: unknown, form: FormData) {
-  return runAction("create_staff", async () => {
+  let linked = false;
+  const res = await runAction("create_staff", async () => {
     const actor = await requireActor("staff:manage");
     const s = await services(actor).staff.create(actor, formObj(form));
+    linked = s.linkedExistingLogin;
     return s.staff_id;
   }, "Đã tạo nhân sự và tài khoản. Hãy đưa tên đăng nhập và mật khẩu tạm trực tiếp cho họ.");
+  if (res.ok && linked)
+    res.message = (await getT())("Đã thêm nhân sự. Người này đã có tài khoản ở trường khác nên đăng nhập bằng e-mail và mật khẩu hiện tại của họ.");
+  return res;
 }
 
 export async function updateStaffAction(id: string, _prev: unknown, form: FormData) {

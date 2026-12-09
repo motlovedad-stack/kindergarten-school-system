@@ -29,4 +29,5 @@ export const ID_PREFIX = {
   class: "CLS",
   payroll: "PAY",
   setting: "SET",
+  school: "SCH",
 } as const;

@@ -116,6 +116,16 @@ export const TABLES = {
 
 export type TableKey = keyof typeof TABLES;
 
+/**
+ * The list of schools (public.schools). Kept out of TABLES on purpose: it is not per-school data,
+ * it has no Google Sheets tab, and only the directory (sign-in and the owner console) reads or writes it.
+ */
+export const SCHOOLS_TABLE: TableSchema = {
+  name: "Schools",
+  idColumn: "school_id",
+  columns: { school_id: s, name: s, code: s, status: s, created_at: s, updated_at: s },
+};
+
 export type Cell = string | number | boolean | null;
 export type RawRow = Record<string, Cell>;
 

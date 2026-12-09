@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { DEFAULT_SCHOOL_ID, getDirectory } from "./repositories";
-import { dataAsUser } from "./config";
+import { dataAsUser, isPlatformOwnerEmail } from "./config";
 import { createRepositories } from "./repositories/table-repos";
 import { ScopedDriver } from "./repositories/scoped-driver";
 import { SupabaseDriver } from "./repositories/supabase/supabase-driver";
@@ -24,15 +24,22 @@ import { payrollService } from "./services/payroll-service";
 import { settingsService } from "./services/settings-service";
 import { studentAttendanceService } from "./services/student-attendance-service";
 import { billingService } from "./services/billing-service";
+import { ownerService } from "./services/owner-service";
 import { log, errorInfo } from "./logger";
 import { ensureDemoData } from "./demo-seed";
 import { getLang } from "./i18n/server";
 import { makeT } from "./i18n/core";
 
+/** A school the signed-in person can work in (for the picker and the menu). */
+export interface SchoolChoice {
+  school_id: string;
+  name: string;
+}
+
 export type SessionState =
   | { status: "anonymous" }
   | { status: "expired" }
-  | { status: "ok"; actor: Actor; mustChangePassword: boolean };
+  | { status: "ok"; actor: Actor; mustChangePassword: boolean; schools: SchoolChoice[] };
 
 /** Remembers which school this device last worked in (only matters for people in several schools). */
 export const SCHOOL_COOKIE = "sms_school";
@@ -63,16 +70,18 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   if (!session) return { status: "anonymous" };
   const dir = getDirectory();
   const preferred = await rememberedSchool();
+  const schools = await dir.schools();
+  const names = new Map(schools.map((s) => [s.school_id, s.name]));
+  const closed = new Set(schools.filter((s) => s.status !== "active").map((s) => s.school_id));
   const accounts = (await dir.memberships((u) => u.auth_user_id === session.authUserId && u.account_status === "active"))
+    .filter((m) => !closed.has(m.school_id)) // paused or closed schools cannot be signed in to
     .sort((a, b) => Number(b.school_id === preferred) - Number(a.school_id === preferred));
-  let found: { user: (typeof accounts)[number]["user"]; school_id: string; full_name: string } | undefined;
+  const usable: { user: (typeof accounts)[number]["user"]; school_id: string; full_name: string }[] = [];
   for (const m of accounts) {
     const staff = await dir.reposFor(m.school_id).staff.findById(m.user.staff_id);
-    if (staff && staff.employment_status === "active") {
-      found = { user: m.user, school_id: m.school_id, full_name: staff.full_name };
-      break;
-    }
+    if (staff && staff.employment_status === "active") usable.push({ user: m.user, school_id: m.school_id, full_name: staff.full_name });
   }
+  const found = usable[0];
   if (!found) return { status: "expired" };
   const { user } = found;
   const age = Date.now() / 1000 - session.signedInAt;
@@ -80,8 +89,12 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   return {
     status: "ok",
     mustChangePassword: user.must_change_password,
+    schools: usable
+      .map((u) => ({ school_id: u.school_id, name: names.get(u.school_id) ?? u.school_id }))
+      .sort((a, b) => a.name.localeCompare(b.name, "vi")),
     actor: {
       school_id: found.school_id,
+      school_name: names.get(found.school_id),
       user_id: user.user_id,
       staff_id: user.staff_id,
       role: user.role,
@@ -143,6 +156,23 @@ export function services(actor: Actor) {
     repos,
     auth,
   };
+}
+
+/** Is this person allowed into the owner console (list, create and pause schools)? */
+export function isPlatformOwner(actor: Actor): boolean {
+  return isPlatformOwnerEmail(actor.email);
+}
+
+/** For owner console pages: signed in, and listed in PLATFORM_OWNERS. */
+export async function requireOwnerPage(): Promise<Actor> {
+  const actor = await requirePageActor();
+  if (!isPlatformOwner(actor)) redirect("/forbidden");
+  return actor;
+}
+
+/** The owner console's services. Back-office: runs on the server key, across schools. */
+export function ownerServices() {
+  return ownerService(getDirectory(), getAuthProvider(), isPlatformOwner);
 }
 
 /** Sign-in, sign-out and password-reset flows, which run before a school is known. No school data. */

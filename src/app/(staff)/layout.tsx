@@ -1,13 +1,15 @@
 import { getT } from "@/lib/i18n/server";
 import { LanguageSwitch } from "@/components/i18n";
 import Link from "next/link";
-import { requirePageActor } from "@/lib/session";
+import { getSessionState, requirePageActor } from "@/lib/session";
 import { isAdminRole } from "@/lib/domain/permissions";
 import { logoutAction } from "@/app/actions/auth";
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
   const t = await getT();
   const actor = await requirePageActor("attendance:self");
+  const s = await getSessionState();
+  const canSwitch = s.status === "ok" && s.schools.length > 1;
   return (
     <div className="mx-auto min-h-dvh max-w-md bg-slate-50">
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur">
@@ -20,6 +22,8 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         <details className="relative">
           <summary className="cursor-pointer list-none rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" aria-label={t("Danh mục")}>{t("☰ Danh mục")}</summary>
           <nav className="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-lg">
+            {actor.school_name && <p className="truncate border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500">{actor.school_name}</p>}
+            {canSwitch && <Link className="block px-4 py-3 hover:bg-slate-50" href="/choose-school">{t("Đổi trường")}</Link>}
             <Link className="block px-4 py-3 hover:bg-slate-50" href="/me">{t("Hôm nay")}</Link>
             <Link className="block px-4 py-3 hover:bg-slate-50" href="/me/history">{t("Lịch sử chấm công")}</Link>
             <Link className="block px-4 py-3 hover:bg-slate-50" href="/admin/student-attendance">{t("Điểm danh học sinh")}</Link>

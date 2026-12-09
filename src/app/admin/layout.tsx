@@ -1,5 +1,5 @@
 import { getT } from "@/lib/i18n/server";
-import { requirePageActor } from "@/lib/session";
+import { getSessionState, isPlatformOwner, requirePageActor } from "@/lib/session";
 import { AdminNav, type NavItem } from "./nav";
 import { ROLE_LABEL, can, type Permission } from "@/lib/domain/permissions";
 
@@ -19,10 +19,12 @@ const MENU: (NavItem & { perm: Permission })[] = [
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const actor = await requirePageActor("student_attendance:take");
   const t = await getT();
+  const s = await getSessionState();
+  const schoolCount = s.status === "ok" ? s.schools.length : 1;
   const links: NavItem[] = MENU.filter((m) => can(actor.role, m.perm)).map((m) => ({ href: m.href, label: m.label, icon: m.icon, divider: m.divider }));
   return (
     <div className="min-h-dvh lg:flex">
-      <AdminNav name={actor.full_name} role={t(ROLE_LABEL[actor.role])} links={links} />
+      <AdminNav name={actor.full_name} role={t(ROLE_LABEL[actor.role])} links={links} school={actor.school_name ?? ""} canSwitch={schoolCount > 1} owner={isPlatformOwner(actor)} />
       <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">{children}</main>
     </div>
   );

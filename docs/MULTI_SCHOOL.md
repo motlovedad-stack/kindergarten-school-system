@@ -70,8 +70,7 @@ With `MULTI_SCHOOL=true`:
 - The Supabase read cache is kept per table and per school.
 - `MULTI_SCHOOL=true` is refused with the Google Sheets backend (it has no school column).
 
-Known limits until Phase 4: adding a staff member whose e-mail already has a login at another school is
-refused (linking an existing login to a new school comes with onboarding), and there is no school picker yet.
+Phase 4 (below) adds the school picker and linking an existing login to another school.
 
 Tests: `tests/multi-school.test.ts` (scoped driver, every service kept inside its school, sign-in rules,
 shared-login protection, Supabase query filters and cache).
@@ -121,3 +120,43 @@ Undo: remove `DATA_AS_USER` and redeploy (immediate). Then, if wanted, run
 
 Known small difference with `DATA_AS_USER=true`: on the class attendance sheet a teacher sees "last saved
 by" only when they saved it themselves, because teachers cannot read other staff records.
+
+## Phase 4: choosing a school, the owner console, new schools
+
+Everything here only matters with `MULTI_SCHOOL=true`; with it off the app looks as before, except that the
+menu now shows the school's name.
+
+- **Schools list.** `public.schools` is read through the directory (`dir.schools()`); it is not one of the
+  per-school tables (`SCHOOLS_TABLE` in `schema.ts`, no Google Sheets tab). A school with status `paused` or
+  `closed` cannot be signed in to: sign-in and every request skip it. Nothing is deleted.
+- **School picker.** Someone with accounts at several (open) schools gets `/choose-school` after signing in, and
+  a "Switch school" link in the menu. Choosing only sets the `sms_school` cookie, and only to a school the
+  person really belongs to. The menu shows the current school's name.
+- **Owner console** (`/admin/owner`), only for logins listed in `PLATFORM_OWNERS`: every school with its
+  principal(s) and counts of active staff, students and classes; create a school; pause or reopen a school
+  (not the one you are working in, so you can never lock yourself out). It runs on the server key across
+  schools (back-office), and every change is written to that school's admin audit log.
+- **Creating a school** asks for its name, a short code (unique), and the first principal's name, e-mail,
+  username and a temporary password. The school gets its own settings (named after the school), a principal
+  staff record and login. If the e-mail already has a login at another school, that login is added to the new
+  school and keeps its password (no temporary password needed); otherwise a new login is made and must change
+  its password at first sign-in. The principal then sees a "Get your school started" checklist on the overview
+  (location for clock-in, bank account for VietQR, classes, staff, students) until it is done.
+- **Adding someone who already works at another school.** When a school adds a staff member whose e-mail
+  already has a login at another school, that login is linked instead of refused; they sign in with their
+  existing password. The shared-login protections from Phase 2 still apply.
+
+Tests: `tests/owner-console.test.ts` (owner-only access, creating a school and its principal, nothing leaking
+into School #1, duplicate codes, linking an existing login, pausing and reopening, a person in two schools
+when one is paused, a school linking an existing login).
+
+### Going live (only with the owner's go-ahead)
+
+No database change is needed (the schools table exists since Phase 1).
+
+1. Set `PLATFORM_OWNERS` (the owner's login e-mail) and `MULTI_SCHOOL=true` in Vercel (Production), redeploy.
+2. Sign in as the owner: the menu shows "Schools". Check that School #1 looks as before, then create a test
+   school, sign in as its principal, and pause it again when done.
+
+Undo: remove `MULTI_SCHOOL` (and `PLATFORM_OWNERS`) and redeploy; the app returns to one school. Schools that
+were created stay in the database but nobody can reach them until the switch is back on.
