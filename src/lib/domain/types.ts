@@ -96,7 +96,7 @@ export interface AttendanceAudit {
 
 export interface AdminAudit {
   audit_id: string;
-  entity_type: "user" | "staff" | "student" | "class" | "settings" | "payroll" | "student_attendance" | "invoice";
+  entity_type: "user" | "staff" | "student" | "class" | "settings" | "payroll" | "student_attendance" | "invoice" | "school";
   entity_id: string;
   action: string;
   old_value: string;
@@ -242,4 +242,18 @@ export interface Actor {
   email: string;
   username: string;
   full_name: string;
+  /** Display name of the current school (from the schools list). */
+  school_name?: string;
+}
+
+export type SchoolStatus = "active" | "paused" | "closed";
+
+/** A school on this deployment (public.schools). Only active schools can be signed in to. */
+export interface School {
+  school_id: string;
+  name: string;
+  code: string;
+  status: SchoolStatus;
+  created_at: string;
+  updated_at: string;
 }

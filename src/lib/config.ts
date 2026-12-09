@@ -52,6 +52,21 @@ export function dataAsUser(): boolean {
   return on;
 }
 
+/**
+ * Logins (e-mail addresses) that may use the owner console: list, create and pause schools.
+ * Comma-separated in PLATFORM_OWNERS. Empty (the default): nobody, and the console is hidden.
+ */
+export function platformOwners(): string[] {
+  return (process.env.PLATFORM_OWNERS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function isPlatformOwnerEmail(email: string): boolean {
+  return !!email && multiSchoolEnabled() && platformOwners().includes(email.trim().toLowerCase());
+}
+
 export function sheetsConfig() {
   return {
     spreadsheetId: required("GOOGLE_SPREADSHEET_ID"),

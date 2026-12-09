@@ -8,6 +8,7 @@ import { Card, PageHeader, Table, Badge, EmptyState } from "@/components/ui";
 import { vnDate, vnLongDate, vnTime } from "@/lib/domain/time";
 import { formatVnd } from "@/lib/domain/payroll";
 import { isOpen } from "@/lib/domain/attendance-rules";
+import { GettingStarted } from "./getting-started";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -62,6 +63,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title={t("Tổng quan")} subtitle={vnLongDate(new Date(), LOCALE[await getLang()])} />
+      {can(actor.role, "settings:manage") && <GettingStarted repos={svc.repos} />}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <BlockTitle href="/admin/student-attendance" linkText={t("Điểm danh")}>{t("Sĩ số hôm nay")}</BlockTitle>

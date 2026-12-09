@@ -69,11 +69,21 @@ export function staffService(repos: Repositories, auth: AuthProvider, dir: Direc
       await assertUnique(input.username, input.email);
 
       const authEmail = loginEmail(input.email, input.username);
-      // 1) Auth account first: if it fails nothing is written to the sheet.
-      const authUserId = await auth.adminCreateUser(authEmail, input.initial_password).catch((e: Error) => {
-        log.warn("staff.auth_create_failed", errorInfo(e));
-        throw new ConflictError(/already/i.test(e.message) ? "Đã có tài khoản dùng e-mail này." : "Không tạo được tài khoản đăng nhập. Vui lòng thử lại.");
-      });
+      // Someone who already works at another school keeps their one login (and password): it is added here.
+      // assertUnique() above already refused an e-mail used in this school, so any match is elsewhere.
+      const elsewhere = input.email && dir.multiSchool ? await dir.memberships((u) => u.email.toLowerCase() === input.email) : [];
+      const existingLogins = new Set(elsewhere.map((m) => m.user.auth_user_id).filter(Boolean));
+      if (existingLogins.size > 1) throw new ConflictError("Đã có tài khoản dùng e-mail này.");
+      const linked = existingLogins.size === 1;
+      if (!linked && !input.initial_password)
+        throw new ValidationError("Vui lòng nhập mật khẩu tạm.", { initial_password: "Vui lòng nhập mật khẩu tạm." });
+      // 1) Auth account first: if it fails nothing is written to the database.
+      const authUserId = linked
+        ? [...existingLogins][0]
+        : await auth.adminCreateUser(authEmail, input.initial_password).catch((e: Error) => {
+            log.warn("staff.auth_create_failed", errorInfo(e));
+            throw new ConflictError(/already/i.test(e.message) ? "Đã có tài khoản dùng e-mail này." : "Không tạo được tài khoản đăng nhập. Vui lòng thử lại.");
+          });
       const ts = new Date().toISOString();
       const staff: Staff = {
         staff_id: newId(ID_PREFIX.staff),
@@ -98,7 +108,7 @@ export function staffService(repos: Repositories, auth: AuthProvider, dir: Direc
         role: input.role,
         staff_id: staff.staff_id,
         account_status: "active",
-        must_change_password: true,
+        must_change_password: !linked,
         created_at: ts,
         updated_at: ts,
         last_login_at: "",
@@ -107,16 +117,16 @@ export function staffService(repos: Repositories, auth: AuthProvider, dir: Direc
         await repos.staff.create(staff);
         await repos.users.create(user);
       } catch (e) {
-        // Compensate: block the orphan login so it cannot be used.
-        await auth.adminSetDisabled(authUserId, true).catch(() => undefined);
+        // Compensate: block the orphan login so it cannot be used (never a login shared with another school).
+        if (!linked) await auth.adminSetDisabled(authUserId, true).catch(() => undefined);
         log.error("staff.create_failed_after_auth", { staff_id: staff.staff_id, ...errorInfo(e) });
         throw e;
       }
       const { initial_password: _pw, ...safe } = input;
       void _pw;
-      await auditAdmin(repos, { entity_type: "staff", entity_id: staff.staff_id, action: "create", old: null, new: safe, by: actor.user_id });
-      log.info("staff.created", { staff_id: staff.staff_id, role: staff.role });
-      return staff;
+      await auditAdmin(repos, { entity_type: "staff", entity_id: staff.staff_id, action: "create", old: null, new: { ...safe, linked_existing_login: linked }, by: actor.user_id });
+      log.info("staff.created", { staff_id: staff.staff_id, role: staff.role, linked });
+      return Object.assign(staff, { linkedExistingLogin: linked });
     },
 
     async update(actor: Actor, staffId: string, raw: unknown, reason = "") {

@@ -20,7 +20,18 @@ export async function loginAction(_prev: ActionResult | null, form: FormData): P
   if (!res.ok) return { ok: false, error: (await getT())(res.error) };
   await rememberSchool(res.schoolId);
   if (res.mustChangePassword) redirect("/account/password?required=1");
+  if (res.schoolCount > 1) redirect("/choose-school");
   redirect(isAdminRole(res.role) ? "/admin" : "/me");
+}
+
+/** School picker: only a school the person really works in (an active account there) can be chosen. */
+export async function chooseSchoolAction(form: FormData) {
+  const s = await getSessionState();
+  if (s.status !== "ok") redirect("/login");
+  const schoolId = String(form.get("school_id") ?? "");
+  if (!s.schools.some((x) => x.school_id === schoolId)) redirect("/choose-school");
+  await rememberSchool(schoolId);
+  redirect("/");
 }
 
 export async function logoutAction() {

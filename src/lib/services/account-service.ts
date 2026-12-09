@@ -40,11 +40,12 @@ export function accountService(repos: Repositories, auth: AuthProvider, dir: Dir
     return dir.memberships((u) => (id.includes("@") ? norm(u.email) === id : norm(u.username) === id));
   }
 
-  /** The person's usable school accounts, the preferred school first. */
+  /** The person's usable school accounts (active account, active staff record, school not paused), the preferred school first. */
   async function usable(list: Membership[], authUserId: string, preferredSchoolId?: string) {
+    const closed = new Set((await dir.schools()).filter((s) => s.status !== "active").map((s) => s.school_id));
     const out: Membership[] = [];
     for (const m of list) {
-      if (m.user.auth_user_id !== authUserId || m.user.account_status !== "active") continue;
+      if (m.user.auth_user_id !== authUserId || m.user.account_status !== "active" || closed.has(m.school_id)) continue;
       const staff = await dir.reposFor(m.school_id).staff.findById(m.user.staff_id);
       if (staff && staff.employment_status === "active") out.push(m);
     }
@@ -81,7 +82,7 @@ export function accountService(repos: Repositories, auth: AuthProvider, dir: Dir
       failures.delete(key);
       await dir.reposFor(school_id).users.update(user.user_id, { last_login_at: new Date().toISOString() }).catch(() => undefined);
       log.info("auth.login", { user_id: user.user_id, role: user.role, school_id });
-      return { ok: true as const, role: user.role, mustChangePassword: user.must_change_password, schoolId: school_id };
+      return { ok: true as const, role: user.role, mustChangePassword: user.must_change_password, schoolId: school_id, schoolCount: accounts.length };
     },
 
     async changePassword(actor: Actor, current: string, next: string, confirm: string) {
