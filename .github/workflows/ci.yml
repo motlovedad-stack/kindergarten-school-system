@@ -1,0 +1,37 @@
+name: Checks
+
+# Runs the type checks, lint and unit tests on every pull request and on main.
+# The database-rule tests (tests/rls-flows.test.ts) skip themselves here,
+# because they need a local Postgres (see docs/MULTI_SCHOOL.md).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate Next.js types
+        run: npx next typegen
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
