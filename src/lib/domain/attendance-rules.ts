@@ -1,5 +1,5 @@
 import type { Attendance, GpsStatus, SchoolSettings } from "./types";
-import { vnLocalToUtcIso } from "./time";
+import { schoolLocalToUtcIso } from "./time";
 
 /** A record that has a clock-in but no clock-out and is not voided/rejected. */
 export function isOpen(a: Attendance): boolean {
@@ -36,11 +36,11 @@ export function approvalAfterClockOut(
     : "pending";
 }
 
-/** Late if clock-in is after work_start_time + grace (Vietnam time). Null when not configured. */
+/** Late if clock-in is after work_start_time + grace (the center's time). Null when not configured. */
 export function isLate(a: Attendance, settings: SchoolSettings): boolean | null {
   if (!settings.work_start_time || !a.clock_in_timestamp) return null;
   try {
-    const start = new Date(vnLocalToUtcIso(a.attendance_date, settings.work_start_time)).getTime();
+    const start = new Date(schoolLocalToUtcIso(a.attendance_date, settings.work_start_time, settings.time_zone)).getTime();
     return new Date(a.clock_in_timestamp).getTime() > start + settings.late_grace_minutes * 60000;
   } catch {
     return null;

@@ -1,9 +1,9 @@
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { Card, PageHeader, buttonClass, Alert } from "@/components/ui";
-import { vnDate } from "@/lib/domain/time";
-import { formatVnd } from "@/lib/domain/payroll";
+import { schoolDate } from "@/lib/domain/time";
+import { formatMoney } from "@/lib/domain/locale";
 import { isMonth } from "@/lib/domain/billing";
 import { BillingTable, GenerateButton } from "./client";
 
@@ -15,8 +15,9 @@ export async function generateMetadata() {
 export default async function BillingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const t = await getT();
   const actor = await requirePageActor("billing:manage");
+  const { timeZone: tz, currency, country } = await schoolLocale(actor.school_id);
   const sp = await searchParams;
-  const month = sp.month && isMonth(sp.month) ? sp.month : vnDate().slice(0, 7);
+  const month = sp.month && isMonth(sp.month) ? sp.month : schoolDate(new Date(), tz).slice(0, 7);
   const status = sp.status === "paid" || sp.status === "unpaid" ? sp.status : "";
   const data = await services(actor).billing.list(actor, { month, classId: sp.class || undefined, status });
   const mm = `${month.slice(5, 7)}/${month.slice(0, 4)}`;
@@ -24,12 +25,12 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title={t("Học phí & Công nợ")} subtitle={t("Tháng {m}", { m: mm })} actions={<GenerateButton month={month} label={t("Tạo bảng thu phí tháng {m}", { m: mm })} missing={data.missing} />} />
       {!data.bankConfigured && (
-        <div className="mb-4"><Alert tone="amber">{t("Chưa cấu hình tài khoản ngân hàng nên chưa tạo được mã VietQR.")} <Link className="font-semibold underline" href="/admin/settings">{t("Vào Cài đặt")}</Link>.</Alert></div>
+        <div className="mb-4"><Alert tone="amber">{data.paymentMethod === "own_qr" ? t("Chưa có ảnh mã QR hoặc hướng dẫn thanh toán của trường.") : t("Chưa cấu hình tài khoản ngân hàng nên chưa tạo được mã VietQR.")} <Link className="font-semibold underline" href="/admin/settings">{t("Vào Cài đặt")}</Link>.</Alert></div>
       )}
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-4"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Tổng phải thu")}</p><p className="mt-1 text-2xl font-bold tabular-nums">{formatVnd(data.totals.due)}</p><p className="text-xs text-slate-500">{t("{n} hóa đơn", { n: data.totals.count })}</p></Card>
-        <Card className="p-4"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Đã thu")}</p><p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">{formatVnd(data.totals.paid)}</p><p className="text-xs text-slate-500">{t("{n} bé đã đóng", { n: data.totals.paidCount })}</p></Card>
-        <Card className="p-4"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Còn nợ")}</p><p className="mt-1 text-2xl font-bold tabular-nums text-rose-700">{formatVnd(data.totals.outstanding)}</p><p className="text-xs text-slate-500">{t("{n} bé chưa đóng", { n: data.totals.unpaidCount })}</p></Card>
+        <Card className="p-4"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Tổng phải thu")}</p><p className="mt-1 text-2xl font-bold tabular-nums">{formatMoney(data.totals.due, currency)}</p><p className="text-xs text-slate-500">{t("{n} hóa đơn", { n: data.totals.count })}</p></Card>
+        <Card className="p-4"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Đã thu")}</p><p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">{formatMoney(data.totals.paid, currency)}</p><p className="text-xs text-slate-500">{t("{n} bé đã đóng", { n: data.totals.paidCount })}</p></Card>
+        <Card className="p-4"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Còn nợ")}</p><p className="mt-1 text-2xl font-bold tabular-nums text-rose-700">{formatMoney(data.totals.outstanding, currency)}</p><p className="text-xs text-slate-500">{t("{n} bé chưa đóng", { n: data.totals.unpaidCount })}</p></Card>
       </div>
       <Card className="mb-4 p-4">
         <form method="get" className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -52,6 +53,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       </Card>
       <BillingTable
         items={data.items.map((i) => ({ ...i.invoice, studentName: i.studentName, className: i.className, parentPhone: i.parentPhone, memo: i.memo, qrUrl: i.qrUrl, message: i.message }))}
+        pay={{ country, currency: data.currency, ownQr: data.ownQrImage, instructions: data.paymentInstructions }}
         emptyText={data.totals.count === 0 ? t("Chưa có hóa đơn tháng {m}. Bấm \"Tạo bảng thu phí\" để tạo cho tất cả học sinh đang học.", { m: mm }) : t("Không có hóa đơn phù hợp bộ lọc.")}
       />
     </>

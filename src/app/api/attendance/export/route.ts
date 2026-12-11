@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import ExcelJS from "exceljs";
-import { requireActor, services } from "@/lib/session";
+import { requireActor, schoolLocale, services } from "@/lib/session";
 import { AuthorizationError } from "@/lib/errors";
-import { addDays, vnDate, vnDateTime } from "@/lib/domain/time";
+import { addDays, schoolDate, schoolDateTime } from "@/lib/domain/time";
 import { log, errorInfo } from "@/lib/logger";
 import { getT } from "@/lib/i18n/server";
 
@@ -27,10 +27,11 @@ function csvCell(v: string | number) {
 export async function GET(req: NextRequest) {
   try {
     const actor = await requireActor("attendance:manage");
+    const { timeZone: tz } = await schoolLocale(actor.school_id);
     const t = await getT();
     const headers = HEADERS.map((h) => t(h));
     const sp = req.nextUrl.searchParams;
-    const today = vnDate();
+    const today = schoolDate(new Date(), tz);
     const svc = services(actor);
     const f = {
       from: sp.get("from") || addDays(today, -30),
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
     const name = new Map(staff.map((s) => [s.staff_id, s.full_name]));
     const data = rows.map((r) => [
       r.attendance_id, r.staff_id, name.get(r.staff_id) ?? "", r.attendance_date,
-      r.clock_in_timestamp ? vnDateTime(r.clock_in_timestamp) : "", r.clock_out_timestamp ? vnDateTime(r.clock_out_timestamp) : "",
+      r.clock_in_timestamp ? schoolDateTime(r.clock_in_timestamp, tz) : "", r.clock_out_timestamp ? schoolDateTime(r.clock_out_timestamp, tz) : "",
       r.total_working_minutes ?? "", r.total_working_minutes != null ? Math.round((r.total_working_minutes / 60) * 100) / 100 : "",
       r.clock_in_status, r.clock_in_distance ?? "", r.clock_in_accuracy ?? "", r.clock_out_status, r.clock_out_distance ?? "",
       r.clock_out_accuracy ?? "", r.approval_status, r.source, r.notes,

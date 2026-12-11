@@ -1,6 +1,6 @@
 import type { Repositories } from "../repositories/types";
 import type { Actor, Invoice } from "../domain/types";
-import { buildInvoice, computeTotals, excusedDaysByStudent, prevMonth, transferMemo, vietQrUrl, zaloMessage } from "../domain/billing";
+import { buildInvoice, computeTotals, excusedDaysByStudent, parentMessage, paymentConfigured, paymentQr, prevMonth, transferMemo } from "../domain/billing";
 import { newId } from "../domain/ids";
 import { ConflictError, ValidationError } from "../errors";
 import { NotFoundError } from "../repositories/driver";
@@ -39,7 +39,11 @@ export function billingService(repos: Repositories) {
           const studentName = student?.full_name ?? i.student_id;
           const className = cls?.class_name ?? "";
           const memo = transferMemo(i.billing_month, studentName, className);
-          return { invoice: i, studentName, className, parentPhone: student?.parent_phone ?? "", memo, qrUrl: vietQrUrl(settings, i.total_amount, memo), message: zaloMessage(i, studentName, className) };
+          const qr = paymentQr(settings, i.total_amount, memo);
+          // The center's own QR is one picture for everybody: it is sent once (ownQrImage below), not per invoice.
+          const qrUrl = qr?.kind === "vietqr" ? qr.url : null;
+          const message = parentMessage(i, studentName, className, settings, !!qr);
+          return { invoice: i, studentName, className, parentPhone: student?.parent_phone ?? "", memo, qrUrl, message };
         })
         .sort((a, b) => a.className.localeCompare(b.className, "vi") || a.studentName.localeCompare(b.studentName, "vi"));
       const all = canonical(invoices).filter((i) => i.billing_month === month);
@@ -52,7 +56,18 @@ export function billingService(repos: Repositories) {
       };
       const activeStudents = students.filter((s) => s.status === "active");
       const missing = activeStudents.filter((s) => !all.some((i) => i.student_id === s.student_id)).length;
-      return { month, items, totals: { ...totals, outstanding: totals.due - totals.paid }, missing, bankConfigured: !!(settings.bank_bin && settings.bank_account_no), classes };
+      return {
+        month,
+        items,
+        totals: { ...totals, outstanding: totals.due - totals.paid },
+        missing,
+        bankConfigured: paymentConfigured(settings),
+        paymentMethod: settings.payment_method,
+        ownQrImage: settings.payment_method === "own_qr" ? settings.payment_qr_image : "",
+        paymentInstructions: settings.payment_instructions,
+        currency: settings.currency,
+        classes,
+      };
     },
 
     /**

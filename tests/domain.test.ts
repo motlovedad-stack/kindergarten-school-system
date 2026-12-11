@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { distanceMeters, evaluateGps } from "@/lib/domain/geo";
-import { minutesBetween, vnDate, vnLocalToUtcIso, vnTime, weekStart, formatMinutes } from "@/lib/domain/time";
+import { minutesBetween, schoolDate, schoolLocalToUtcIso, schoolTime, weekStart, formatMinutes } from "@/lib/domain/time";
 import { estimateSalary, summarizeHours, buildPayroll } from "@/lib/domain/payroll";
 import { can } from "@/lib/domain/permissions";
 import { DEFAULT_SETTINGS, type Attendance } from "@/lib/domain/types";
@@ -44,13 +44,13 @@ describe("geo", () => {
 
 describe("time (Asia/Ho_Chi_Minh)", () => {
   it("uses the Vietnam calendar date", () => {
-    expect(vnDate("2026-12-04T17:30:00Z")).toBe("2026-12-05"); // 00:30 next day in VN
-    expect(vnDate("2026-12-04T16:59:00Z")).toBe("2026-12-04");
-    expect(vnTime("2026-12-05T00:15:00Z")).toBe("07:15");
+    expect(schoolDate("2026-12-04T17:30:00Z")).toBe("2026-12-05"); // 00:30 next day in VN
+    expect(schoolDate("2026-12-04T16:59:00Z")).toBe("2026-12-04");
+    expect(schoolTime("2026-12-05T00:15:00Z")).toBe("07:15");
   });
   it("converts local to UTC", () => {
-    expect(vnLocalToUtcIso("2026-12-05", "07:30")).toBe("2026-12-05T00:30:00.000Z");
-    expect(() => vnLocalToUtcIso("2026-12-05", "7:30")).toThrow();
+    expect(schoolLocalToUtcIso("2026-12-05", "07:30")).toBe("2026-12-05T00:30:00.000Z");
+    expect(() => schoolLocalToUtcIso("2026-12-05", "7:30")).toThrow();
   });
   it("misc helpers", () => {
     expect(minutesBetween("2026-12-05T00:00:00Z", "2026-12-05T08:30:00Z")).toBe(510);

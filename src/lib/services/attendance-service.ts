@@ -2,7 +2,7 @@ import type { Repositories } from "../repositories/types";
 import type { Actor, ApprovalStatus, Attendance, GpsReading, GpsStatus } from "../domain/types";
 import { evaluateGps, type GpsVerdict } from "../domain/geo";
 import { approvalAfterClockOut, displayStatus, findActiveShift, isGpsFlagged, isLate, isMissingClockOut, isOpen } from "../domain/attendance-rules";
-import { minutesBetween, vnDate, vnLocalToUtcIso, vnTime } from "../domain/time";
+import { minutesBetween, schoolDate, schoolLocalToUtcIso, schoolTime } from "../domain/time";
 import { newId, ID_PREFIX } from "../domain/ids";
 import { AuthorizationError, ConflictError, ValidationError, AppError } from "../errors";
 import { NotFoundError } from "../repositories/driver";
@@ -31,21 +31,26 @@ export function attendanceService(repos: Repositories) {
       throw new AuthorizationError("Bạn không thể tự sửa hoặc duyệt chấm công của mình. Hãy nhờ hiệu trưởng.");
   }
 
+  /** The center's time zone: "today" and typed times mean the center's own clock. */
+  async function zone() {
+    return (await repos.settings.get()).time_zone;
+  }
+
   return {
     async clockIn(actor: Actor, input: { reading: GpsReading; clientRequestId: string }, now = new Date()): Promise<ClockResult> {
       assertCan(actor, "attendance:self");
       await activeStaffOrThrow(actor.staff_id);
       return withLock(`clock:${actor.staff_id}`, async () => {
-        const today = vnDate(now);
-        const records = await repos.attendance.listByStaff(actor.staff_id, { fresh: true });
         const settings = await repos.settings.get();
+        const today = schoolDate(now, settings.time_zone);
+        const records = await repos.attendance.listByStaff(actor.staff_id, { fresh: true });
 
         const replay = records.find((r) => r.client_request_id && r.client_request_id === input.clientRequestId);
         if (replay)
           return { record: replay, verdict: { status: (replay.clock_in_status || "location_unavailable") as GpsStatus, distance: replay.clock_in_distance, reasons: [] }, alreadyRecorded: true };
 
         const active = findActiveShift(records, today);
-        if (active) throw new ConflictError(`You are already clocked in since ${vnTime(active.clock_in_timestamp)}. Clock out first.`);
+        if (active) throw new ConflictError(`You are already clocked in since ${schoolTime(active.clock_in_timestamp, settings.time_zone)}. Clock out first.`);
 
         const verdict = evaluateGps(input.reading, settings, now.getTime());
         const ts = now.toISOString();
@@ -98,7 +103,8 @@ export function attendanceService(repos: Repositories) {
       assertCan(actor, "attendance:self");
       await activeStaffOrThrow(actor.staff_id);
       return withLock(`clock:${actor.staff_id}`, async () => {
-        const today = vnDate(now);
+        const settings = await repos.settings.get();
+        const today = schoolDate(now, settings.time_zone);
         const records = await repos.attendance.listByStaff(actor.staff_id, { fresh: true });
         const replay = records.find((r) => r.clock_out_request_id && r.clock_out_request_id === input.clientRequestId);
         if (replay)
@@ -107,7 +113,6 @@ export function attendanceService(repos: Repositories) {
         const active = findActiveShift(records, today);
         if (!active) throw new ConflictError("Hôm nay bạn chưa chấm công vào nên không thể chấm công ra.");
 
-        const settings = await repos.settings.get();
         const verdict = evaluateGps(input.reading, settings, now.getTime());
         const ts = now.toISOString();
         const minutes = minutesBetween(active.clock_in_timestamp, ts);
@@ -134,7 +139,8 @@ export function attendanceService(repos: Repositories) {
 
     async myDashboard(actor: Actor, now = new Date()) {
       assertCan(actor, "attendance:self");
-      const today = vnDate(now);
+      const settings = await repos.settings.get();
+      const today = schoolDate(now, settings.time_zone);
       const records = (await repos.attendance.listByStaff(actor.staff_id)).filter((r) => r.approval_status !== "void");
       records.sort((a, b) => b.clock_in_timestamp.localeCompare(a.clock_in_timestamp));
       const active = findActiveShift(records, today) ?? null;
@@ -148,14 +154,14 @@ export function attendanceService(repos: Repositories) {
         missingClockOuts: records.filter((r) => isMissingClockOut(r, today)),
         history: records.slice(0, 30),
         records,
-        settings: await repos.settings.get(),
+        settings,
       };
     },
 
     async todayOverview(actor: Actor, now = new Date()) {
       assertCan(actor, "attendance:manage");
-      const today = vnDate(now);
       const [staff, settings, all] = await Promise.all([repos.staff.list(), repos.settings.get(), repos.attendance.list()]);
+      const today = schoolDate(now, settings.time_zone);
       const teachers = staff.filter((s) => s.employment_status === "active");
       const todays = all.filter((r) => r.attendance_date === today && r.approval_status !== "void");
       const byStaff = new Map<string, Attendance[]>();
@@ -180,7 +186,7 @@ export function attendanceService(repos: Repositories) {
 
     async list(actor: Actor, f: { from?: string; to?: string; staffId?: string; status?: string; gps?: string; approval?: string }, now = new Date()) {
       assertCan(actor, "attendance:manage");
-      const today = vnDate(now);
+      const today = schoolDate(now, await zone());
       let rows = await repos.attendance.list();
       if (f.from) rows = rows.filter((r) => r.attendance_date >= f.from!);
       if (f.to) rows = rows.filter((r) => r.attendance_date <= f.to!);
@@ -218,7 +224,7 @@ export function attendanceService(repos: Repositories) {
       const current = await repos.attendance.findById(id);
       if (!current) throw new NotFoundError("bản ghi chấm công");
       assertNotSelfReview(actor, current);
-      const next = buildTimes(input.date, input.clockIn, input.clockOut);
+      const next = buildTimes(input.date, input.clockIn, input.clockOut, await zone());
       const updated = await repos.attendance.update(id, {
         attendance_date: input.date,
         clock_in_timestamp: next.in,
@@ -244,7 +250,7 @@ export function attendanceService(repos: Repositories) {
       if (!staff) throw new ValidationError("Không tìm thấy nhân sự.");
       if (input.staffId === actor.staff_id && actor.role !== "principal")
         throw new AuthorizationError("Bạn không thể tự thêm chấm công cho mình. Hãy nhờ hiệu trưởng.");
-      const t = buildTimes(input.date, input.clockIn, input.clockOut);
+      const t = buildTimes(input.date, input.clockIn, input.clockOut, await zone());
       const ts = new Date().toISOString();
       const overlapping = (await repos.attendance.listByStaff(input.staffId, { fresh: true })).filter(
         (r) => r.approval_status !== "void" && r.approval_status !== "rejected" && overlaps(r, t.in, t.out),
@@ -292,11 +298,11 @@ export function attendanceService(repos: Repositories) {
   };
 }
 
-function buildTimes(date: string, clockIn: string, clockOut: string) {
+function buildTimes(date: string, clockIn: string, clockOut: string, tz: string) {
   let inIso: string, outIso = "";
   try {
-    inIso = vnLocalToUtcIso(date, clockIn);
-    if (clockOut) outIso = vnLocalToUtcIso(date, clockOut);
+    inIso = schoolLocalToUtcIso(date, clockIn, tz);
+    if (clockOut) outIso = schoolLocalToUtcIso(date, clockOut, tz);
   } catch {
     throw new ValidationError("Vui lòng nhập ngày và giờ hợp lệ (HH:MM).");
   }

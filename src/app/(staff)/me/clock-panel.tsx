@@ -7,7 +7,7 @@ import Link from "next/link";
 import { clockAction, type ClockActionData } from "@/app/actions/attendance";
 import { Alert, Card, cx } from "@/components/ui";
 import { GpsBadge, formatDistance } from "@/components/status";
-import { formatMinutes, vnTime } from "@/lib/domain/time";
+import { formatMinutes, schoolClock, schoolTime } from "@/lib/domain/time";
 import type { GpsReading, GpsStatus } from "@/lib/domain/types";
 
 type Phase = "idle" | "confirm_out" | "locating" | "saving";
@@ -39,11 +39,14 @@ export function ClockPanel({
   active,
   completedMinutesToday,
   schoolConfigured,
+  timeZone,
 }: {
   todayLabel: string;
   active: { clockIn: string; gpsStatus: GpsStatus | "" } | null;
   completedMinutesToday: number;
   schoolConfigured: boolean;
+  /** The center's IANA time zone, so the clock shows the center's time whatever the phone is set to. */
+  timeZone: string;
 }) {
   const t = useT();
   const router = useRouter();
@@ -88,7 +91,7 @@ export function ClockPanel({
   }
 
   const working = !!active;
-  const statusText = working ? t("Đang làm từ {time}", { time: vnTime(active!.clockIn) }) : completedMinutesToday > 0 ? t("Đã về") : t("Chưa chấm công");
+  const statusText = working ? t("Đang làm từ {time}", { time: schoolTime(active!.clockIn, timeZone) }) : completedMinutesToday > 0 ? t("Đã về") : t("Chưa chấm công");
 
   return (
     <div className="space-y-4">
@@ -96,9 +99,9 @@ export function ClockPanel({
         <div className="bg-gradient-to-br from-brand-600 to-brand-800 px-5 py-5 text-white">
           <p className="text-sm text-brand-100">{todayLabel}</p>
           <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight" suppressHydrationWarning aria-live="off">
-            {now ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(now) : "--:--:--"}
+            {now ? schoolClock(now, timeZone) : "--:--:--"}
           </p>
-          <p className="text-xs text-brand-100">{t("Giờ Việt Nam")}</p>
+          <p className="text-xs text-brand-100">{t("Giờ của trường")}</p>
         </div>
         <div className="grid grid-cols-2 divide-x divide-slate-100">
           <div className="px-5 py-4">
@@ -124,7 +127,7 @@ export function ClockPanel({
       {result && (
         <Card className={cx("p-4", result.gpsStatus === "verified" ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50")} role="status">
           <p className="text-lg font-bold text-slate-900">
-            {result.alreadyRecorded ? t("Đã ghi nhận trước đó") : result.kind === "in" ? t("Đã chấm công vào ✓") : t("Đã chấm công ra ✓")} lúc {vnTime(result.timestamp)}
+            {result.alreadyRecorded ? t("Đã ghi nhận trước đó") : result.kind === "in" ? t("Đã chấm công vào ✓") : t("Đã chấm công ra ✓")} lúc {schoolTime(result.timestamp, timeZone)}
           </p>
           {result.kind === "out" && result.minutes != null && (
             <p className="mt-1 text-sm text-slate-700">{t("Tổng ca này:")} <strong>{formatMinutes(result.minutes)}</strong></p>

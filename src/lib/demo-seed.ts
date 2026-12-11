@@ -5,7 +5,7 @@ import { getAuthProvider } from "./auth";
 import { authBackend, dataBackend } from "./config";
 import { newId, ID_PREFIX } from "./domain/ids";
 import { DEFAULT_SETTINGS, type Attendance, type Role, type Staff, type User } from "./domain/types";
-import { addDays, vnDate, vnLocalToUtcIso, minutesBetween } from "./domain/time";
+import { addDays, schoolDate, schoolLocalToUtcIso, minutesBetween } from "./domain/time";
 import { log } from "./logger";
 
 /** Demo accounts for local development only (memory backend + local auth). */
@@ -82,7 +82,7 @@ async function seed() {
   }
 
   // Student attendance for the previous month (weekdays) with some absences.
-  const today0 = vnDate();
+  const today0 = schoolDate();
   const att = [];
   for (let back = 1; back <= 40; back++) {
     const date = addDays(today0, -back);
@@ -99,7 +99,7 @@ async function seed() {
   await repos.studentAttendance.createMany(att);
 
   // Two weeks of sample attendance for teachers (weekdays), with a few exceptions to review.
-  const today = vnDate();
+  const today = schoolDate();
   for (let back = 14; back >= 1; back--) {
     const date = addDays(today, -back);
     const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -107,9 +107,9 @@ async function seed() {
     for (const [ti, t] of teachers.entries()) {
       const inT = ti === 1 && back % 5 === 0 ? "07:52" : `07:${String(15 + ti * 4).padStart(2, "0")}`;
       const outT = `${11 + ti}:${back % 2 ? "30" : "05"}`;
-      const clockIn = vnLocalToUtcIso(date, inT);
+      const clockIn = schoolLocalToUtcIso(date, inT);
       const forgot = ti === 3 && back === 2;
-      const clockOut = forgot ? "" : vnLocalToUtcIso(date, outT);
+      const clockOut = forgot ? "" : schoolLocalToUtcIso(date, outT);
       const outside = ti === 2 && back % 4 === 0;
       const rec: Attendance = {
         attendance_id: newId(ID_PREFIX.attendance, new Date(clockIn).getTime()), staff_id: t.staff_id, attendance_date: date,

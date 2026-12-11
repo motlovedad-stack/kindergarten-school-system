@@ -1,9 +1,9 @@
 import { getLang, getT } from "@/lib/i18n/server";
 import { LOCALE } from "@/lib/i18n/core";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { Card } from "@/components/ui";
 import { ApprovalBadge, GpsBadge } from "@/components/status";
-import { formatMinutes, vnLongDate, vnTime } from "@/lib/domain/time";
+import { formatMinutes, schoolLongDate, schoolTime } from "@/lib/domain/time";
 import { summarizeHours } from "@/lib/domain/payroll";
 import { monthStart } from "@/lib/domain/time";
 
@@ -16,6 +16,7 @@ export default async function MyHistory() {
   const t = await getT();
   const locale = LOCALE[await getLang()];
   const actor = await requirePageActor("attendance:self");
+  const { timeZone: tz } = await schoolLocale(actor.school_id);
   const d = await services(actor).attendance.myDashboard(actor);
   const month = summarizeHours(d.records.filter((r) => r.attendance_date >= monthStart(d.today)));
   return (
@@ -37,11 +38,11 @@ export default async function MyHistory() {
           {d.records.slice(0, 100).map((r) => (
             <li key={r.attendance_id} className="space-y-1.5 px-4 py-3">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold">{vnLongDate(r.clock_in_timestamp, locale)}</p>
+                <p className="text-sm font-semibold">{schoolLongDate(r.clock_in_timestamp, locale, tz)}</p>
                 <span className="text-sm font-semibold tabular-nums">{formatMinutes(r.total_working_minutes)}</span>
               </div>
               <p className="text-xs text-slate-500">
-                {t("Vào")} {vnTime(r.clock_in_timestamp)} · {t("Ra")} {r.clock_out_timestamp ? vnTime(r.clock_out_timestamp) : "—"}
+                {t("Vào")} {schoolTime(r.clock_in_timestamp, tz)} · {t("Ra")} {r.clock_out_timestamp ? schoolTime(r.clock_out_timestamp, tz) : "—"}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 <GpsBadge status={r.clock_in_status} distance={r.clock_in_distance} />

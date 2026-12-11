@@ -1,11 +1,11 @@
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { NotFoundError } from "@/lib/repositories/driver";
 import { Card, PageHeader, Badge } from "@/components/ui";
 import { ApprovalBadge, GpsBadge, formatDistance } from "@/components/status";
-import { formatMinutes, vnDateTime, vnTime } from "@/lib/domain/time";
+import { formatMinutes, schoolDateTime, schoolTime } from "@/lib/domain/time";
 import { CorrectionForm, ReviewForms } from "./forms";
 import type { Attendance } from "@/lib/domain/types";
 
@@ -14,13 +14,13 @@ export async function generateMetadata() {
   return { title: t("Chi tiết chấm công") };
 }
 
-async function GpsBlock({ label, ts, lat, lng, acc, dist, status }: { label: string; ts: string; lat: number | null; lng: number | null; acc: number | null; dist: number | null; status: Attendance["clock_in_status"] }) {
+async function GpsBlock({ label, ts, lat, lng, acc, dist, status, tz }: { label: string; ts: string; lat: number | null; lng: number | null; acc: number | null; dist: number | null; status: Attendance["clock_in_status"]; tz: string }) {
   const t = await getT();
   return (
     <div className="rounded-xl border border-slate-200 p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums">{ts ? vnTime(ts) : "—"}</p>
-      {ts && <p className="text-xs text-slate-500">{vnDateTime(ts)} {t("(giờ máy chủ, Việt Nam)")}</p>}
+      <p className="mt-1 text-2xl font-bold tabular-nums">{ts ? schoolTime(ts, tz) : "—"}</p>
+      {ts && <p className="text-xs text-slate-500">{schoolDateTime(ts, tz)} {t("(giờ của trường)")}</p>}
       <div className="mt-3 space-y-1 text-sm">
         <div><GpsBadge status={status} /></div>
         {dist != null && <p>{t("Cách trường:")} <strong>{formatDistance(dist)}</strong></p>}
@@ -39,6 +39,7 @@ async function GpsBlock({ label, ts, lat, lng, acc, dist, status }: { label: str
 export default async function AttendanceDetail({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
   const actor = await requirePageActor("attendance:manage");
+  const { timeZone: tz } = await schoolLocale(actor.school_id);
   const { id } = await params;
   let d;
   try {
@@ -69,8 +70,8 @@ export default async function AttendanceDetail({ params }: { params: Promise<{ i
               <span className="text-sm text-slate-600">{t("Tổng:")} <strong>{formatMinutes(r.total_working_minutes)}</strong></span>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
-              <GpsBlock label={t("Giờ vào")} ts={r.clock_in_timestamp} lat={r.clock_in_latitude} lng={r.clock_in_longitude} acc={r.clock_in_accuracy} dist={r.clock_in_distance} status={r.clock_in_status} />
-              <GpsBlock label={t("Giờ ra")} ts={r.clock_out_timestamp} lat={r.clock_out_latitude} lng={r.clock_out_longitude} acc={r.clock_out_accuracy} dist={r.clock_out_distance} status={r.clock_out_status} />
+              <GpsBlock label={t("Giờ vào")} ts={r.clock_in_timestamp} lat={r.clock_in_latitude} lng={r.clock_in_longitude} acc={r.clock_in_accuracy} dist={r.clock_in_distance} status={r.clock_in_status} tz={tz} />
+              <GpsBlock label={t("Giờ ra")} ts={r.clock_out_timestamp} lat={r.clock_out_latitude} lng={r.clock_out_longitude} acc={r.clock_out_accuracy} dist={r.clock_out_distance} status={r.clock_out_status} tz={tz} />
             </div>
             {r.notes && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700"><strong>{t("Ghi chú:")}</strong> {r.notes}</p>}
             <p className="mt-3 text-xs text-slate-500">{t("GPS chỉ hỗ trợ, không chứng minh chắc chắn vị trí của một người. Hãy kết hợp với hiểu biết thực tế khi duyệt.")}</p>
@@ -83,7 +84,7 @@ export default async function AttendanceDetail({ params }: { params: Promise<{ i
                 <li key={a.audit_id} className="rounded-lg border border-slate-100 p-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="blue">{a.action.replace(/_/g, " ")}</Badge>
-                    <span className="text-slate-600">{t("bởi")} <strong>{userName(a.changed_by)}</strong> lúc {vnDateTime(a.timestamp)}</span>
+                    <span className="text-slate-600">{t("bởi")} <strong>{userName(a.changed_by)}</strong> lúc {schoolDateTime(a.timestamp, tz)}</span>
                   </div>
                   {a.reason && <p className="mt-1">{t("Lý do")}: {a.reason}</p>}
                   {(a.old_value || a.new_value) && a.action !== "create_manual" && (
@@ -112,7 +113,7 @@ export default async function AttendanceDetail({ params }: { params: Promise<{ i
               <ReviewForms id={r.attendance_id} status={r.approval_status} hasClockOut={!!r.clock_out_timestamp} />
               <CorrectionForm
                 id={r.attendance_id}
-                defaults={{ date: r.attendance_date, clockIn: r.clock_in_timestamp ? vnTime(r.clock_in_timestamp) : "", clockOut: r.clock_out_timestamp ? vnTime(r.clock_out_timestamp) : "", approval: r.approval_status, notes: r.notes }}
+                defaults={{ date: r.attendance_date, clockIn: r.clock_in_timestamp ? schoolTime(r.clock_in_timestamp, tz) : "", clockOut: r.clock_out_timestamp ? schoolTime(r.clock_out_timestamp, tz) : "", approval: r.approval_status, notes: r.notes }}
               />
             </>
           )}

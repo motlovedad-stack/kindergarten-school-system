@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ROLES, STUDENT_ATTENDANCE_STATUSES, STUDENT_STATUSES } from "../domain/types";
+import { PAYMENT_METHODS, ROLES, STUDENT_ATTENDANCE_STATUSES, STUDENT_STATUSES } from "../domain/types";
+import { COUNTRIES, DEFAULT_COUNTRY, DEFAULT_CURRENCY, DEFAULT_TIME_ZONE, MAX_QR_IMAGE_CHARS, isKnownCurrency, isValidTimeZone } from "../domain/locale";
 import { ValidationError } from "../errors";
 import { PASSWORD_MIN_LENGTH } from "../auth/types";
 
@@ -30,7 +31,7 @@ export const staffCreateSchema = z.object({
   phone,
   job_title: optionalText(80),
   role: z.enum(ROLES),
-  hourly_rate: z.coerce.number().int("Whole VND only").min(0).max(10_000_000),
+  hourly_rate: z.coerce.number().int("Whole numbers only").min(0).max(10_000_000),
   start_date: optionalDate,
   profile_picture_url: z.union([z.string().trim().url().startsWith("https://", "Hãy dùng liên kết https://"), z.literal("")]).optional().default(""),
   /** Required unless the e-mail already has a login at another school (then that login is added here). */
@@ -39,10 +40,10 @@ export const staffCreateSchema = z.object({
 
 export const staffUpdateSchema = staffCreateSchema.omit({ initial_password: true });
 
-/** Accepts "3.500.000", "3500000" or a number. Whole VND only. */
+/** Accepts "3.500.000", "3,500", "3500000" or a number. Whole units of the center's currency. */
 const money = z.preprocess(
   (v) => (v === "" || v == null ? 0 : typeof v === "string" ? Number(v.replace(/[.,\s]/g, "")) : v),
-  z.number({ error: "Số tiền không hợp lệ" }).int("Chỉ nhập số nguyên (VNĐ)").min(0, "Không được âm").max(1_000_000_000),
+  z.number({ error: "Số tiền không hợp lệ" }).int("Chỉ nhập số nguyên").min(0, "Không được âm").max(1_000_000_000),
 );
 
 export const studentSchema = z.object({
@@ -93,6 +94,19 @@ export const settingsSchema = z.object({
   bank_account_no: z.union([z.string().trim().regex(/^[0-9A-Za-z]{4,25}$/, "Số tài khoản không hợp lệ"), z.literal("")]).default(""),
   bank_account_name: z.string().trim().max(60).default(""),
   default_meal_days_per_month: z.coerce.number().int().min(1, "Từ 1 đến 31 ngày").max(31, "Từ 1 đến 31 ngày"),
+  // Optional so that older forms and scripts that don't send them keep the Vietnam defaults.
+  country: z.string().trim().refine((c) => c in COUNTRIES, "Quốc gia không hợp lệ").optional().default(DEFAULT_COUNTRY),
+  time_zone: z.string().trim().refine(isValidTimeZone, "Múi giờ không hợp lệ").optional().default(DEFAULT_TIME_ZONE),
+  currency: z.string().trim().toUpperCase().refine(isKnownCurrency, "Loại tiền không hợp lệ").optional().default(DEFAULT_CURRENCY),
+  payment_method: z.enum(PAYMENT_METHODS).optional().default("vietqr"),
+  payment_qr_image: z
+    .union([
+      z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/, "Ảnh QR không hợp lệ").max(MAX_QR_IMAGE_CHARS, "Ảnh QR quá lớn. Hãy dùng ảnh nhỏ hơn."),
+      z.literal(""),
+    ])
+    .optional()
+    .default(""),
+  payment_instructions: z.string().trim().max(500).optional().default(""),
 });
 
 export const studentAttendanceSaveSchema = z.object({

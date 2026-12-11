@@ -1,8 +1,8 @@
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { Card, PageHeader } from "@/components/ui";
-import { vnDate, vnDateTime } from "@/lib/domain/time";
+import { schoolDate, schoolDateTime } from "@/lib/domain/time";
 import { isAdminRole } from "@/lib/domain/permissions";
 import { AttendanceSheet } from "./sheet";
 import { Filters } from "./filters";
@@ -15,9 +15,10 @@ export async function generateMetadata() {
 export default async function StudentAttendancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const t = await getT();
   const actor = await requirePageActor("student_attendance:take");
+  const { timeZone: tz } = await schoolLocale(actor.school_id);
   const sp = await searchParams;
   const s = await services(actor).studentAttendance.sheet(actor, sp.class, sp.date);
-  const today = vnDate();
+  const today = schoolDate(new Date(), tz);
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={t("Điểm danh học sinh")} subtitle={s.cls ? `${s.cls.class_name} · ${t("{n} bé", { n: s.rows.length })}` : undefined} />
@@ -33,7 +34,7 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
         <>
           <Filters classes={s.classes.map((c) => ({ id: c.class_id, name: c.class_name }))} classId={s.cls!.class_id} date={s.date} today={today} />
           <p className="mb-3 text-sm text-slate-500">
-            {s.lastSaved ? <>{t("Đã lưu lúc {time}", { time: vnDateTime(s.lastSaved.at) })}{s.lastSaved.by ? " " + t("bởi {name}", { name: s.lastSaved.by }) : ""}.</> : <span className="font-medium text-amber-700">{t("Chưa điểm danh ngày này. Mặc định tất cả có mặt, chỉ cần chọn các bé vắng rồi bấm Lưu.")}</span>}
+            {s.lastSaved ? <>{t("Đã lưu lúc {time}", { time: schoolDateTime(s.lastSaved.at, tz) })}{s.lastSaved.by ? " " + t("bởi {name}", { name: s.lastSaved.by }) : ""}.</> : <span className="font-medium text-amber-700">{t("Chưa điểm danh ngày này. Mặc định tất cả có mặt, chỉ cần chọn các bé vắng rồi bấm Lưu.")}</span>}
           </p>
           {s.rows.length === 0 ? (
             <Card className="p-5 text-sm text-slate-600">{t("Lớp này chưa có học sinh đang học.")}</Card>

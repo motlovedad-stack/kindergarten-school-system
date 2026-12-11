@@ -49,7 +49,7 @@ export interface Staff {
 export interface Attendance {
   attendance_id: string;
   staff_id: string;
-  attendance_date: string; // YYYY-MM-DD, Vietnam local date
+  attendance_date: string; // YYYY-MM-DD, the center's local date
   clock_in_timestamp: string; // ISO UTC
   clock_in_latitude: number | null;
   clock_in_longitude: number | null;
@@ -134,8 +134,8 @@ export interface SchoolClass {
   age_group: string;
   assigned_teacher: string; // staff_id
   status: "active" | "inactive";
-  default_tuition_fee: number; // VND / month
-  default_meal_fee_per_day: number; // VND / day
+  default_tuition_fee: number; // per month, in the center's currency
+  default_meal_fee_per_day: number; // per day, in the center's currency
 }
 
 export const STUDENT_ATTENDANCE_STATUSES = ["present", "excused_absent", "unexcused_absent"] as const;
@@ -146,7 +146,7 @@ export interface StudentAttendance {
   id: string;
   student_id: string;
   class_id: string;
-  date: string; // YYYY-MM-DD (Vietnam)
+  date: string; // YYYY-MM-DD, the center's local date
   status: StudentAttendanceStatus;
   note: string;
   marked_by: string; // staff_id
@@ -203,7 +203,22 @@ export interface SchoolSettings {
   bank_account_no: string;
   bank_account_name: string;
   default_meal_days_per_month: number;
+  /** ISO country code, e.g. "VN", "PH". Picks the defaults below in the settings screen. */
+  country: string;
+  /** IANA time zone used for every date and time at this center, e.g. "Asia/Manila". */
+  time_zone: string;
+  /** ISO currency code for fees and pay, e.g. "VND", "PHP". */
+  currency: string;
+  /** "vietqr": a VietQR code per invoice (Vietnamese banks). "own_qr": the center's own QR picture (GCash, QR Ph, DuitNow, KHQR…). */
+  payment_method: PaymentMethod;
+  /** The center's own payment QR as a small data:image URL, or "". */
+  payment_qr_image: string;
+  /** How parents should pay, shown under the QR and in the parent message (bank, account, e-wallet number). */
+  payment_instructions: string;
 }
+
+export const PAYMENT_METHODS = ["vietqr", "own_qr"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const DEFAULT_SETTINGS: SchoolSettings = {
   school_name: "English Kindergarten",
@@ -219,6 +234,12 @@ export const DEFAULT_SETTINGS: SchoolSettings = {
   bank_account_no: "",
   bank_account_name: "",
   default_meal_days_per_month: 22,
+  country: "VN",
+  time_zone: "Asia/Ho_Chi_Minh",
+  currency: "VND",
+  payment_method: "vietqr",
+  payment_qr_image: "",
+  payment_instructions: "",
 };
 
 /** One GPS reading as reported by the browser. All fields optional: permission may be denied. */

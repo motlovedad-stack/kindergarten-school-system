@@ -22,7 +22,7 @@ import { billingService } from "@/lib/services/billing-service";
 import { payrollService } from "@/lib/services/payroll-service";
 import { accountService } from "@/lib/services/account-service";
 import { DEFAULT_SETTINGS, type Actor, type Role } from "@/lib/domain/types";
-import { vnDate } from "@/lib/domain/time";
+import { schoolDate } from "@/lib/domain/time";
 
 const URL = process.env.RLS_TEST_PG;
 const DB = "rls_flows_test";
@@ -110,7 +110,7 @@ describe.skipIf(!URL)("database rules with the app's real flows", () => {
     const sa = studentAttendanceService(repos);
     const sheet = await sa.sheet(t1, undefined, undefined);
     expect(sheet.rows.length).toBe(1);
-    const res = await sa.save(t1, { classId: sheet.cls!.class_id, date: vnDate(new Date()), entries: [{ studentId: sheet.rows[0].student.student_id, status: "excused_absent", note: "sick" }] });
+    const res = await sa.save(t1, { classId: sheet.cls!.class_id, date: schoolDate(new Date()), entries: [{ studentId: sheet.rows[0].student.student_id, status: "excused_absent", note: "sick" }] });
     expect(res.created).toBe(1);
 
     await accountService(repos, auth, dir).changePassword(t1, "Welcome123", "NewPass123", "NewPass123");
@@ -132,10 +132,10 @@ describe.skipIf(!URL)("database rules with the app's real flows", () => {
     expect(list.length).toBeGreaterThan(0);
     const rec = (await repos.attendance.list()).find((a) => a.staff_id === people.t1.staff_id)!;
     if (rec.approval_status === "pending") await attendanceService(repos).review(p1, rec.attendance_id, "approve", "");
-    const month = vnDate(new Date()).slice(0, 7);
+    const month = schoolDate(new Date()).slice(0, 7);
     const gen = await billingService(repos).generate(p1, month);
     expect(gen.created).toBe(1);
-    const today = vnDate(new Date());
+    const today = schoolDate(new Date());
     const rows = await payrollService(repos).generate(p1, `${month}-01`, today);
     expect(rows.length).toBeGreaterThan(0);
     expect((await repos.adminAudit.list()).length).toBeGreaterThan(0);

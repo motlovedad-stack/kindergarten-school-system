@@ -1,10 +1,10 @@
 import { getLang, getT } from "@/lib/i18n/server";
 import { LOCALE } from "@/lib/i18n/core";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { ClockPanel } from "./clock-panel";
 import { Card } from "@/components/ui";
 import { ApprovalBadge, GpsBadge } from "@/components/status";
-import { formatMinutes, vnLongDate, vnTime } from "@/lib/domain/time";
+import { formatMinutes, schoolLongDate, schoolTime } from "@/lib/domain/time";
 import Link from "next/link";
 
 export async function generateMetadata() {
@@ -16,6 +16,7 @@ export default async function TeacherDashboard() {
   const t = await getT();
   const locale = LOCALE[await getLang()];
   const actor = await requirePageActor("attendance:self");
+  const { timeZone: tz } = await schoolLocale(actor.school_id);
   const d = await services(actor).attendance.myDashboard(actor);
   const initials = actor.full_name.split(" ").filter(Boolean).slice(-2).map((p) => p[0]).join("").toUpperCase();
   const staff = await services(actor).repos.staff.findById(actor.staff_id);
@@ -40,10 +41,11 @@ export default async function TeacherDashboard() {
       </Link>
 
       <ClockPanel
-        todayLabel={vnLongDate(new Date(), LOCALE[await getLang()])}
+        todayLabel={schoolLongDate(new Date(), LOCALE[await getLang()], tz)}
         active={d.active ? { clockIn: d.active.clock_in_timestamp, gpsStatus: d.active.clock_in_status } : null}
         completedMinutesToday={d.completedMinutesToday}
         schoolConfigured={d.settings.school_latitude != null}
+        timeZone={tz}
       />
 
       {d.missingClockOuts.length > 0 && (
@@ -64,9 +66,9 @@ export default async function TeacherDashboard() {
             {d.history.slice(0, 7).map((r) => (
               <li key={r.attendance_id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-slate-900">{vnLongDate(r.clock_in_timestamp, locale)}</p>
+                  <p className="text-sm font-medium text-slate-900">{schoolLongDate(r.clock_in_timestamp, locale, tz)}</p>
                   <p className="text-xs text-slate-500">
-                    {vnTime(r.clock_in_timestamp)} – {r.clock_out_timestamp ? vnTime(r.clock_out_timestamp) : "…"}
+                    {schoolTime(r.clock_in_timestamp, tz)} – {r.clock_out_timestamp ? schoolTime(r.clock_out_timestamp, tz) : "…"}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
