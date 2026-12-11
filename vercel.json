@@ -1,5 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["sin1"],
-  "crons": [{ "path": "/api/cron/keepalive", "schedule": "0 1 * * *" }]
+  "crons": [{ "path": "/api/cron/keepalive", "schedule": "0 1 * * *" }],
+  "redirects": [
+    {
+      "source": "/:path((?!api/cron/).*)",
+      "has": [{ "type": "host", "value": "kindergarten-school-system.vercel.app" }],
+      "destination": "https://school-management-system-vn.vercel.app/:path",
+      "permanent": true
+    }
+  ]
 }
