@@ -36,7 +36,7 @@ export function CorrectionForm({ id, defaults }: { id: string; defaults: { date:
   return (
     <Card className="p-5">
       <h2 className="mb-1 font-semibold">{t("Chỉnh sửa bản ghi")}</h2>
-      <p className="mb-3 text-xs text-slate-500">{t("Giờ Việt Nam. Giá trị gốc được lưu trong nhật ký.")}</p>
+      <p className="mb-3 text-xs text-slate-500">{t("Giờ của trường. Giá trị gốc được lưu trong nhật ký.")}</p>
       <form action={action} className="space-y-3">
         {state && !state.ok && <Alert>{state.error}</Alert>}
         {state?.ok && <Alert tone="green">{state.message}</Alert>}

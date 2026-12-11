@@ -1,9 +1,9 @@
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { Card, PageHeader, Table, EmptyState, LinkButton, Badge, buttonClass } from "@/components/ui";
 import { ApprovalBadge, GpsBadge } from "@/components/status";
-import { formatMinutes, vnDate, addDays, vnTime } from "@/lib/domain/time";
+import { formatMinutes, schoolDate, addDays, schoolTime } from "@/lib/domain/time";
 import { displayStatus } from "@/lib/domain/attendance-rules";
 import { GPS_STATUSES } from "@/lib/domain/types";
 import { GPS_STATUS_LABEL } from "@/lib/domain/geo";
@@ -18,8 +18,9 @@ type SP = Record<string, string | undefined>;
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<SP> }) {
   const t = await getT();
   const actor = await requirePageActor("attendance:manage");
+  const { timeZone: tz } = await schoolLocale(actor.school_id);
   const sp = await searchParams;
-  const today = vnDate();
+  const today = schoolDate(new Date(), tz);
   const f = {
     from: sp.from ?? addDays(today, -30),
     to: sp.to ?? today,
@@ -103,9 +104,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                   <tr key={r.attendance_id}>
                     <td className="font-medium">{name.get(r.staff_id) ?? r.staff_id}</td>
                     <td className="whitespace-nowrap tabular-nums">{r.attendance_date}</td>
-                    <td className="tabular-nums">{vnTime(r.clock_in_timestamp)}</td>
+                    <td className="tabular-nums">{schoolTime(r.clock_in_timestamp, tz)}</td>
                     <td className="tabular-nums">
-                      {r.clock_out_timestamp ? vnTime(r.clock_out_timestamp) : st === "working" ? <Badge tone="green">{t("Đang làm")}</Badge> : <Badge tone="red">{t("Thiếu")}</Badge>}
+                      {r.clock_out_timestamp ? schoolTime(r.clock_out_timestamp, tz) : st === "working" ? <Badge tone="green">{t("Đang làm")}</Badge> : <Badge tone="red">{t("Thiếu")}</Badge>}
                     </td>
                     <td className="tabular-nums">{formatMinutes(r.total_working_minutes)}</td>
                     <td>

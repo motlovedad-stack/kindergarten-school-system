@@ -1,7 +1,7 @@
 import type { Repositories } from "../repositories/types";
 import type { Actor, PayrollSummary } from "../domain/types";
 import { buildPayroll, summarizeHours } from "../domain/payroll";
-import { monthStart, vnDate, weekStart } from "../domain/time";
+import { monthStart, schoolDate, weekStart } from "../domain/time";
 import { newId, ID_PREFIX } from "../domain/ids";
 import { dateRangeSchema, parse } from "../validation/schemas";
 import { ValidationError } from "../errors";
@@ -10,10 +10,10 @@ import { auditAdmin } from "./audit";
 
 export function payrollService(repos: Repositories) {
   return {
-    /** Per-staff hours for today / this week / this month (Vietnam dates). */
+    /** Per-staff hours for today / this week / this month (the center's dates). */
     async hoursOverview(actor: Actor, now = new Date()) {
       assertCan(actor, "payroll:view");
-      const today = vnDate(now);
+      const today = schoolDate(now, (await repos.settings.get()).time_zone);
       const [staff, records] = await Promise.all([repos.staff.list(), repos.attendance.list()]);
       const ws = weekStart(today), ms = monthStart(today);
       return staff

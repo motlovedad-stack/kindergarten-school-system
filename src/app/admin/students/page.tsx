@@ -1,7 +1,7 @@
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
-import { requirePageActor, services } from "@/lib/session";
-import { formatVnd } from "@/lib/domain/payroll";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
+import { formatMoney } from "@/lib/domain/locale";
 import { Card, PageHeader, Table, LinkButton, Badge, EmptyState, buttonClass } from "@/components/ui";
 
 export async function generateMetadata() {
@@ -21,6 +21,7 @@ function age(dob: string) {
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const t = await getT();
   const actor = await requirePageActor("students:manage");
+  const { currency } = await schoolLocale(actor.school_id);
   const sp = await searchParams;
   const svc = services(actor).students;
   const status = sp.status ?? "active";
@@ -54,7 +55,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                   <td>{cls.get(s.class_id) ?? "–"}</td>
                   <td>{s.parent_name}</td>
                   <td className="whitespace-nowrap">{s.parent_phone && <a href={`tel:${s.parent_phone.replace(/\s/g, "")}`} className="text-brand-700">{s.parent_phone}</a>}</td>
-                  <td className="whitespace-nowrap tabular-nums">{s.custom_tuition_fee != null ? <span title={t("Học phí riêng")}>{formatVnd(s.custom_tuition_fee)} *</span> : <span className="text-slate-400">{t("Theo lớp")}</span>}</td>
+                  <td className="whitespace-nowrap tabular-nums">{s.custom_tuition_fee != null ? <span title={t("Học phí riêng")}>{formatMoney(s.custom_tuition_fee, currency)} *</span> : <span className="text-slate-400">{t("Theo lớp")}</span>}</td>
                   <td>{s.status === "active" ? <Badge tone="green">{t("Đang học")}</Badge> : s.status === "paused" ? <Badge tone="amber">{t("Tạm nghỉ")}</Badge> : <Badge>{t("Đã nghỉ")}</Badge>}</td>
                   <td className="text-right"><Link href={`/admin/students/${s.student_id}`} className="font-medium text-brand-700">{t("Sửa")}</Link></td>
                 </tr>

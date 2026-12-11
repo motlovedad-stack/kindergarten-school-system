@@ -13,6 +13,7 @@ import type { Repositories } from "./repositories/types";
 import { getAuthProvider } from "./auth";
 import { sessionMaxAgeSeconds } from "./config";
 import type { Actor } from "./domain/types";
+import type { SchoolLocale } from "./domain/locale";
 import { can, type Permission } from "./domain/permissions";
 import { AppError, AuthorizationError, ValidationError } from "./errors";
 import { NotFoundError, StorageUnavailableError } from "./repositories/driver";
@@ -157,6 +158,14 @@ export function services(actor: Actor) {
     auth,
   };
 }
+
+/**
+ * The center's country, time zone and currency, for any signed-in person's pages (teachers too).
+ * Read once per request.
+ */
+export const schoolLocale = cache(async (schoolId: string): Promise<SchoolLocale> => {
+  return settingsService(requestRepos(schoolId)).locale();
+});
 
 /** Is this person allowed into the owner console (list, create and pause schools)? */
 export function isPlatformOwner(actor: Actor): boolean {

@@ -1,4 +1,5 @@
 import type { Invoice, SchoolClass, SchoolSettings, Student, StudentAttendance } from "./types";
+import { formatMoney } from "./locale";
 
 /** "2026-12" -> "2026-11" */
 export function prevMonth(month: string): string {
@@ -113,7 +114,7 @@ export function vnNumber(n: number): string {
   return new Intl.NumberFormat("vi-VN").format(Math.round(n));
 }
 
-export function zaloMessage(i: Invoice, studentName: string, className: string): string {
+export function zaloMessage(i: Invoice, studentName: string, className: string, instructions = ""): string {
   const mm = `${i.billing_month.slice(5, 7)}/${i.billing_month.slice(0, 4)}`;
   return [
     `Thông báo học phí tháng ${mm} - Bé ${studentName} (Lớp ${className}):`,
@@ -122,6 +123,55 @@ export function zaloMessage(i: Invoice, studentName: string, className: string):
     `- Trừ tiền ăn nghỉ có phép tháng trước (${i.prev_month_excused_days} ngày): -${vnNumber(i.meal_deduction_amount)}đ`,
     `- Phụ phí: ${vnNumber(i.other_fee)}đ${i.other_fee_note ? ` (${i.other_fee_note})` : ""}`,
     `=> TỔNG CỘNG: ${vnNumber(i.total_amount)}đ`,
+    ...(instructions.trim() ? [instructions.trim()] : []),
     `Phụ huynh vui lòng chuyển khoản theo mã QR đính kèm. Xin cảm ơn!`,
   ].join("\n");
+}
+
+/** The same fee notice in English, for centers outside Vietnam, with money in the center's currency. */
+export function englishFeeMessage(i: Invoice, studentName: string, className: string, currency: string, instructions = "", hasQr = true): string {
+  const month = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${i.billing_month}-01T00:00:00Z`));
+  const m = (n: number) => formatMoney(n, currency);
+  return [
+    `Fee notice for ${month} - ${studentName} (${className}):`,
+    `- Tuition: ${m(i.tuition_fee)}`,
+    `- Meals (${i.meal_days_standard} days): ${m(i.meal_fee_total)}`,
+    `- Less meals for excused absences last month (${i.prev_month_excused_days} days): -${m(i.meal_deduction_amount)}`,
+    `- Other fees: ${m(i.other_fee)}${i.other_fee_note ? ` (${i.other_fee_note})` : ""}`,
+    `=> TOTAL: ${m(i.total_amount)}`,
+    ...(instructions.trim() ? [instructions.trim()] : []),
+    hasQr ? "Please pay using the attached QR code. Thank you!" : "Thank you!",
+  ].join("\n");
+}
+
+/** The fee notice to send parents: Vietnamese for centers in Vietnam, English elsewhere. */
+export function parentMessage(
+  i: Invoice,
+  studentName: string,
+  className: string,
+  settings: Pick<SchoolSettings, "country" | "currency" | "payment_instructions">,
+  hasQr = true,
+): string {
+  if (settings.country === "VN" && settings.currency === "VND") return zaloMessage(i, studentName, className, settings.payment_instructions);
+  return englishFeeMessage(i, studentName, className, settings.currency, settings.payment_instructions, hasQr);
+}
+
+/**
+ * The QR picture for an invoice. VietQR builds one per invoice with the amount and memo filled in.
+ * A center's own QR (GCash, QR Ph, DuitNow, KHQR…) is one fixed picture: parents type the amount.
+ */
+export function paymentQr(
+  settings: Pick<SchoolSettings, "payment_method" | "payment_qr_image" | "bank_bin" | "bank_account_no" | "bank_account_name">,
+  amount: number,
+  memo: string,
+): { kind: "vietqr"; url: string } | { kind: "own"; url: string } | null {
+  if (settings.payment_method === "own_qr") return settings.payment_qr_image ? { kind: "own", url: settings.payment_qr_image } : null;
+  const url = vietQrUrl(settings, amount, memo);
+  return url ? { kind: "vietqr", url } : null;
+}
+
+/** Is there a way to show parents a QR (VietQR with a bank account, or the center's own picture)? */
+export function paymentConfigured(settings: Pick<SchoolSettings, "payment_method" | "payment_qr_image" | "payment_instructions" | "bank_bin" | "bank_account_no">): boolean {
+  if (settings.payment_method === "own_qr") return !!(settings.payment_qr_image || settings.payment_instructions.trim());
+  return !!(settings.bank_bin && settings.bank_account_no);
 }

@@ -56,7 +56,3 @@ export function buildPayroll(
     return { staff: s, hours, estimatedSalary: estimateSalary(hours.approvedMinutes, s.hourly_rate) };
   });
 }
-
-export function formatVnd(n: number): string {
-  return new Intl.NumberFormat("vi-VN").format(Math.round(n)) + " đ";
-}

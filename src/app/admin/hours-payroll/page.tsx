@@ -1,8 +1,8 @@
 import { getT } from "@/lib/i18n/server";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { Card, PageHeader, Table, buttonClass, Badge, EmptyState } from "@/components/ui";
-import { formatMinutes, monthStart, vnDate, vnDateTime } from "@/lib/domain/time";
-import { formatVnd } from "@/lib/domain/payroll";
+import { formatMinutes, monthStart, schoolDate, schoolDateTime } from "@/lib/domain/time";
+import { formatMoney } from "@/lib/domain/locale";
 import { GenerateButton } from "./generate";
 
 export async function generateMetadata() {
@@ -13,8 +13,9 @@ export async function generateMetadata() {
 export default async function PayrollPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const t = await getT();
   const actor = await requirePageActor("payroll:view");
+  const { timeZone: tz, currency } = await schoolLocale(actor.school_id);
   const sp = await searchParams;
-  const today = vnDate();
+  const today = schoolDate(new Date(), tz);
   const from = sp.from ?? monthStart(today);
   const to = sp.to ?? today;
   const svc = services(actor).payroll;
@@ -72,8 +73,8 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                     <td className="tabular-nums">{formatMinutes(l.hours.totalMinutes)}</td>
                     <td className="tabular-nums font-semibold text-emerald-700">{formatMinutes(l.hours.approvedMinutes)}</td>
                     <td>{l.hours.pendingRecords ? <a href={`/admin/attendance?staff=${l.staff.staff_id}&from=${from}&to=${to}&approval=pending`}><Badge tone="amber">{t("{n} cần duyệt", { n: l.hours.pendingRecords })}</Badge></a> : "–"}</td>
-                    <td className="tabular-nums">{formatVnd(l.staff.hourly_rate)}</td>
-                    <td className="tabular-nums font-semibold">{formatVnd(l.estimatedSalary)}</td>
+                    <td className="tabular-nums">{formatMoney(l.staff.hourly_rate, currency)}</td>
+                    <td className="tabular-nums font-semibold">{formatMoney(l.estimatedSalary, currency)}</td>
                   </tr>
                 ))}
                 <tr className="bg-slate-50 font-semibold">
@@ -81,7 +82,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                   <td className="tabular-nums">{formatMinutes(totals.total)}</td>
                   <td className="tabular-nums">{formatMinutes(totals.approved)}</td>
                   <td>{totals.pending || "–"}</td><td></td>
-                  <td className="tabular-nums">{formatVnd(totals.salary)}</td>
+                  <td className="tabular-nums">{formatMoney(totals.salary, currency)}</td>
                 </tr>
               </tbody>
             </Table>
@@ -100,12 +101,12 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
             <tbody>
               {history.slice(0, 100).map((p) => (
                 <tr key={p.payroll_id}>
-                  <td className="whitespace-nowrap">{vnDateTime(p.generated_at)}</td>
+                  <td className="whitespace-nowrap">{schoolDateTime(p.generated_at, tz)}</td>
                   <td className="whitespace-nowrap">{p.period_start} → {p.period_end}</td>
                   <td>{names.get(p.staff_id) ?? p.staff_id}</td>
                   <td className="tabular-nums">{formatMinutes(p.approved_minutes)}</td>
-                  <td className="tabular-nums">{formatVnd(p.hourly_rate)}</td>
-                  <td className="tabular-nums">{formatVnd(p.estimated_salary)}</td>
+                  <td className="tabular-nums">{formatMoney(p.hourly_rate, currency)}</td>
+                  <td className="tabular-nums">{formatMoney(p.estimated_salary, currency)}</td>
                 </tr>
               ))}
             </tbody>

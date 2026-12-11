@@ -1,9 +1,9 @@
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { Card, PageHeader, Table, LinkButton, Badge, EmptyState } from "@/components/ui";
 import { ROLE_LABEL } from "@/lib/domain/permissions";
-import { formatVnd } from "@/lib/domain/payroll";
+import { formatMoney } from "@/lib/domain/locale";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -13,6 +13,7 @@ export async function generateMetadata() {
 export default async function StaffPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const t = await getT();
   const actor = await requirePageActor("staff:manage");
+  const { currency } = await schoolLocale(actor.school_id);
   const sp = await searchParams;
   const showInactive = sp.show === "all";
   const list = (await services(actor).staff.list(actor)).filter((s) => showInactive || s.employment_status === "active");
@@ -39,7 +40,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   <td>{s.username}</td>
                   <td>{s.job_title}</td>
                   <td><Badge tone={s.role === "teacher" ? "slate" : "blue"}>{t(ROLE_LABEL[s.role])}</Badge></td>
-                  <td className="tabular-nums">{s.hourly_rate ? formatVnd(s.hourly_rate) : "–"}</td>
+                  <td className="tabular-nums">{s.hourly_rate ? formatMoney(s.hourly_rate, currency) : "–"}</td>
                   <td>
                     {s.employment_status === "active" ? <Badge tone="green">{t("Đang làm")}</Badge> : <Badge>{t("Đã nghỉ")}</Badge>}
                     {s.account?.must_change_password && <span className="ml-1"><Badge tone="amber">{t("Mật khẩu tạm")}</Badge></span>}

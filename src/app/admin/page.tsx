@@ -2,11 +2,11 @@ import { getLang, getT } from "@/lib/i18n/server";
 import { LOCALE } from "@/lib/i18n/core";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requirePageActor, services } from "@/lib/session";
+import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { can } from "@/lib/domain/permissions";
 import { Card, PageHeader, Table, Badge, EmptyState } from "@/components/ui";
-import { vnDate, vnLongDate, vnTime } from "@/lib/domain/time";
-import { formatVnd } from "@/lib/domain/payroll";
+import { schoolDate, schoolLongDate, schoolTime } from "@/lib/domain/time";
+import { formatMoney } from "@/lib/domain/locale";
 import { isOpen } from "@/lib/domain/attendance-rules";
 import { GettingStarted } from "./getting-started";
 
@@ -37,9 +37,10 @@ function Metric({ label, value, sub, tone = "text-slate-900" }: { label: string;
 export default async function AdminOverview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const t = await getT();
   const actor = await requirePageActor("student_attendance:take");
+  const { timeZone: tz, currency } = await schoolLocale(actor.school_id);
   if (!can(actor.role, "billing:manage")) redirect("/admin/student-attendance");
   const sp = await searchParams;
-  const today = vnDate();
+  const today = schoolDate(new Date(), tz);
   const month = today.slice(0, 7);
   const svc = services(actor);
   const [head, money, staff] = await Promise.all([
@@ -62,7 +63,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title={t("Tổng quan")} subtitle={vnLongDate(new Date(), LOCALE[await getLang()])} />
+      <PageHeader title={t("Tổng quan")} subtitle={schoolLongDate(new Date(), LOCALE[await getLang()], tz)} />
       {can(actor.role, "settings:manage") && <GettingStarted repos={svc.repos} />}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
@@ -111,11 +112,11 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
         <Card>
           <BlockTitle href={`/admin/billing?month=${month}`} linkText={t("Học phí")}>{t("Dòng tiền tháng {m}", { m: `${month.slice(5)}/${month.slice(0, 4)}` })}</BlockTitle>
           <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <Metric label={t("Tổng phải thu")} value={formatVnd(money.totals.due)} sub={t("{n} hóa đơn", { n: money.totals.count })} />
-            <Metric label={t("Đã thu")} value={formatVnd(money.totals.paid)} tone="text-emerald-700" sub={t("{n} bé đã đóng", { n: money.totals.paidCount })} />
+            <Metric label={t("Tổng phải thu")} value={formatMoney(money.totals.due, currency)} sub={t("{n} hóa đơn", { n: money.totals.count })} />
+            <Metric label={t("Đã thu")} value={formatMoney(money.totals.paid, currency)} tone="text-emerald-700" sub={t("{n} bé đã đóng", { n: money.totals.paidCount })} />
             <Metric
               label={t("Còn nợ")}
-              value={formatVnd(money.totals.outstanding)}
+              value={formatMoney(money.totals.outstanding, currency)}
               tone="text-rose-700"
               sub={<Link className="font-medium text-brand-700" href={`/admin/billing?month=${month}&status=unpaid`}>{t("{n} bé chưa đóng", { n: money.totals.unpaidCount })} →</Link>}
             />
@@ -139,8 +140,8 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
                   <tr key={s.staff_id}>
                     <td className="font-medium">{s.full_name}</td>
                     <td>{working ? <Badge tone="green">{t("Đang làm")}</Badge> : first ? <Badge tone="blue">{t("Đã về")}</Badge> : <Badge>{t("Chưa chấm công")}</Badge>}</td>
-                    <td className="tabular-nums">{first ? vnTime(first.clock_in_timestamp) : "–"}</td>
-                    <td className="tabular-nums">{last?.clock_out_timestamp && !working ? vnTime(last.clock_out_timestamp) : "–"}</td>
+                    <td className="tabular-nums">{first ? schoolTime(first.clock_in_timestamp, tz) : "–"}</td>
+                    <td className="tabular-nums">{last?.clock_out_timestamp && !working ? schoolTime(last.clock_out_timestamp, tz) : "–"}</td>
                   </tr>
                 ))}
               </tbody>

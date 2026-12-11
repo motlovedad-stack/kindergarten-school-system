@@ -2,6 +2,7 @@ import type { TableDriver } from "./driver";
 import { NotFoundError } from "./driver";
 import { DEFAULT_SETTINGS, type SchoolSettings } from "../domain/types";
 import { newId, ID_PREFIX } from "../domain/ids";
+import { isValidTimeZone } from "../domain/locale";
 import { decodeRow, encodeRow, TABLES, type TableSchema } from "./schema";
 import type { AppendLog, AttendanceRepo, EntityRepo, Repositories, SettingsRepo, UserRepo } from "./types";
 
@@ -71,6 +72,13 @@ function settingsRepo(driver: TableDriver): SettingsRepo {
         bank_account_no: map.get("bank_account_no") ?? "",
         bank_account_name: map.get("bank_account_name") ?? "",
         default_meal_days_per_month: num("default_meal_days_per_month", DEFAULT_SETTINGS.default_meal_days_per_month)!,
+        // Centers saved before these settings existed read as Vietnam, exactly as they worked then.
+        country: map.get("country") || DEFAULT_SETTINGS.country,
+        time_zone: isValidTimeZone(map.get("time_zone") ?? "") ? map.get("time_zone")! : DEFAULT_SETTINGS.time_zone,
+        currency: map.get("currency") || DEFAULT_SETTINGS.currency,
+        payment_method: map.get("payment_method") === "own_qr" ? "own_qr" : "vietqr",
+        payment_qr_image: map.get("payment_qr_image") ?? "",
+        payment_instructions: map.get("payment_instructions") ?? "",
       };
     },
     async save(settings) {

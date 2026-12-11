@@ -2,7 +2,7 @@ import type { Repositories } from "../repositories/types";
 import type { Actor, SchoolClass, Student, StudentAttendance, StudentAttendanceStatus } from "../domain/types";
 import { isAdminRole } from "../domain/permissions";
 import { latestPerStudentDate } from "../domain/billing";
-import { addDays, vnDate } from "../domain/time";
+import { addDays, schoolDate } from "../domain/time";
 import { newId } from "../domain/ids";
 import { AuthorizationError, ValidationError } from "../errors";
 import { parse, studentAttendanceSaveSchema } from "../validation/schemas";
@@ -27,8 +27,12 @@ export function studentAttendanceService(repos: Repositories) {
     return isAdminRole(actor.role) ? sorted : sorted.filter((c) => c.assigned_teacher === actor.staff_id);
   }
 
-  function assertDateAllowed(actor: Actor, date: string, now: Date) {
-    const today = vnDate(now);
+  async function zone() {
+    return (await repos.settings.get()).time_zone;
+  }
+
+  async function assertDateAllowed(actor: Actor, date: string, now: Date) {
+    const today = schoolDate(now, await zone());
     if (date > today) throw new ValidationError("Không thể điểm danh cho ngày trong tương lai.");
     if (!isAdminRole(actor.role) && date < addDays(today, -TEACHER_BACKDATE_DAYS))
       throw new AuthorizationError(`Giáo viên chỉ sửa điểm danh trong ${TEACHER_BACKDATE_DAYS} ngày gần nhất. Vui lòng liên hệ quản trị viên.`);
@@ -41,7 +45,7 @@ export function studentAttendanceService(repos: Repositories) {
     async sheet(actor: Actor, classId: string | undefined, date: string | undefined, now = new Date()) {
       assertCan(actor, "student_attendance:take");
       const classes = await allowedClasses(actor);
-      const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : vnDate(now);
+      const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : schoolDate(now, await zone());
       const cls = classes.find((c) => c.class_id === classId) ?? classes[0];
       if (!cls) return { classes, cls: null, date: day, rows: [] as AttendanceSheetRow[], lastSaved: null };
       const [students, records, staff] = await Promise.all([repos.students.list(), repos.studentAttendance.list(), repos.staff.list()]);
@@ -68,7 +72,7 @@ export function studentAttendanceService(repos: Repositories) {
     async save(actor: Actor, raw: unknown, now = new Date()) {
       assertCan(actor, "student_attendance:take");
       const input = parse(studentAttendanceSaveSchema, raw);
-      assertDateAllowed(actor, input.date, now);
+      await assertDateAllowed(actor, input.date, now);
       const cls = (await allowedClasses(actor)).find((c) => c.class_id === input.classId);
       if (!cls) throw new AuthorizationError("Bạn không phụ trách lớp này.");
       return withLock(`student-att:${input.classId}:${input.date}`, async () => {

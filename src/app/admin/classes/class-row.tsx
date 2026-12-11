@@ -5,11 +5,12 @@ import { useActionState } from "react";
 import { saveClassAction } from "@/app/actions/admin";
 import { Button } from "@/components/ui";
 import type { SchoolClass } from "@/lib/domain/types";
+import { amountForInput, currencyLabel } from "@/lib/domain/locale";
 
-const vn = (n: number | undefined) => (n ? n.toLocaleString("vi-VN") : "");
-
-export function ClassRow({ c, teachers, count }: { c?: SchoolClass; teachers: { id: string; name: string }[]; count: number }) {
+export function ClassRow({ c, teachers, count, currency }: { c?: SchoolClass; teachers: { id: string; name: string }[]; count: number; currency: string }) {
   const t = useT();
+  const unit = currencyLabel(currency);
+  const vnd = currency === "VND";
   const [state, action, pending] = useActionState(saveClassAction.bind(null, c?.class_id ?? null), null);
   return (
     <form action={action} className="grid items-end gap-2 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_2fr_1.3fr_1.1fr_1fr_auto]">
@@ -21,8 +22,8 @@ export function ClassRow({ c, teachers, count }: { c?: SchoolClass; teachers: { 
           {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
-      <label className="text-xs font-medium text-slate-600">{t("Học phí/tháng (đ)")}<input name="default_tuition_fee" inputMode="numeric" defaultValue={vn(c?.default_tuition_fee)} className="field mt-1 tabular-nums" placeholder="3.500.000" /></label>
-      <label className="text-xs font-medium text-slate-600">{t("Tiền ăn/ngày (đ)")}<input name="default_meal_fee_per_day" inputMode="numeric" defaultValue={vn(c?.default_meal_fee_per_day)} className="field mt-1 tabular-nums" placeholder="35.000" /></label>
+      <label className="text-xs font-medium text-slate-600">{t("Học phí/tháng ({c})", { c: unit })}<input name="default_tuition_fee" inputMode="numeric" defaultValue={amountForInput(c?.default_tuition_fee, currency)} className="field mt-1 tabular-nums" placeholder={vnd ? "3.500.000" : "3,500"} /></label>
+      <label className="text-xs font-medium text-slate-600">{t("Tiền ăn/ngày ({c})", { c: unit })}<input name="default_meal_fee_per_day" inputMode="numeric" defaultValue={amountForInput(c?.default_meal_fee_per_day, currency)} className="field mt-1 tabular-nums" placeholder={vnd ? "35.000" : "50"} /></label>
       <label className="text-xs font-medium text-slate-600">{t("Trạng thái")}
         <select name="status" defaultValue={c?.status ?? "active"} className="field mt-1"><option value="active">{t("Hoạt động")}</option><option value="inactive">{t("Ngừng")}</option></select>
       </label>
