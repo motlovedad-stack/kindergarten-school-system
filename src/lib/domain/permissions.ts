@@ -10,7 +10,11 @@ export type Permission =
   | "settings:manage"
   | "audit:view"
   | "student_attendance:take"
-  | "billing:manage";
+  | "billing:manage"
+  /** Courses, class groups, timetable and enrollments (docs/COURSES.md). */
+  | "courses:manage"
+  /** See one's own lessons and mark them held. */
+  | "lessons:teach";
 
 const MATRIX: Record<Role, readonly Permission[]> = {
   principal: [
@@ -24,6 +28,8 @@ const MATRIX: Record<Role, readonly Permission[]> = {
     "audit:view",
     "student_attendance:take",
     "billing:manage",
+    "courses:manage",
+    "lessons:teach",
   ],
   admin: [
     "attendance:self",
@@ -35,8 +41,10 @@ const MATRIX: Record<Role, readonly Permission[]> = {
     "audit:view",
     "student_attendance:take",
     "billing:manage",
+    "courses:manage",
+    "lessons:teach",
   ],
-  teacher: ["attendance:self", "student_attendance:take"],
+  teacher: ["attendance:self", "student_attendance:take", "lessons:teach"],
 };
 
 export function can(role: Role, permission: Permission): boolean {

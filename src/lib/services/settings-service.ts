@@ -29,6 +29,7 @@ export function settingsService(repos: Repositories) {
       const kept = {
         country: current.country, time_zone: current.time_zone, currency: current.currency,
         payment_method: current.payment_method, payment_qr_image: current.payment_qr_image, payment_instructions: current.payment_instructions,
+        courses_enabled: current.courses_enabled,
       };
       const next = parse(settingsSchema, { ...kept, ...(raw && typeof raw === "object" ? raw : {}) });
       if ((next.school_latitude == null) !== (next.school_longitude == null))
@@ -37,6 +38,16 @@ export function settingsService(repos: Repositories) {
       const d = diff(current, next);
       if (Object.keys(d.new).length)
         await auditAdmin(repos, { entity_type: "settings", entity_id: "school", action: "update", old: forAudit(d.old), new: forAudit(d.new), by: actor.user_id, reason });
+      return next;
+    },
+    /** Switches courses, timetable and enrollments on or off for this school (docs/COURSES.md). */
+    async setCoursesEnabled(actor: Actor, on: boolean, reason = "") {
+      assertCan(actor, "settings:manage");
+      const current = await repos.settings.get();
+      if (current.courses_enabled === on) return current;
+      const next = { ...current, courses_enabled: on };
+      await repos.settings.save(next);
+      await auditAdmin(repos, { entity_type: "settings", entity_id: "school", action: "update", old: { courses_enabled: current.courses_enabled }, new: { courses_enabled: on }, by: actor.user_id, reason });
       return next;
     },
   };
