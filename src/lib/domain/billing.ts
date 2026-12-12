@@ -16,6 +16,8 @@ export function isMonth(v: string): boolean {
 export function latestPerStudentDate(rows: StudentAttendance[]): Map<string, StudentAttendance> {
   const map = new Map<string, StudentAttendance>();
   for (const r of rows) {
+    // A mark for one lesson of a course class is not a whole-day mark: it never counts for meals or the daily sheet.
+    if (r.session_id) continue;
     const k = `${r.student_id}|${r.date}`;
     const cur = map.get(k);
     if (!cur || r.updated_at > cur.updated_at) map.set(k, r);

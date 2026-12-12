@@ -25,6 +25,7 @@ import { payrollService } from "./services/payroll-service";
 import { settingsService } from "./services/settings-service";
 import { studentAttendanceService } from "./services/student-attendance-service";
 import { billingService } from "./services/billing-service";
+import { courseService } from "./services/course-service";
 import { ownerService } from "./services/owner-service";
 import { log, errorInfo } from "./logger";
 import { ensureDemoData } from "./demo-seed";
@@ -154,6 +155,7 @@ export function services(actor: Actor) {
     settings: settingsService(repos),
     studentAttendance: studentAttendanceService(repos),
     billing: billingService(repos),
+    courses: courseService(repos),
     repos,
     auth,
   };

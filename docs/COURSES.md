@@ -10,8 +10,8 @@ It is done in small steps. Each one is safe on its own and the app keeps working
 | Step | What changes | Live database |
 | --- | --- | --- |
 | 1. Tables only (done, applied to the live database) | New tables, new columns with defaults, rules, one enrollment per current student. The app does not use them yet. | Apply the migration, with the owner's go-ahead |
-| 2. The app reads and writes them (this change) | New columns move into `TABLES`, repositories and services for courses, timetable, lessons and enrollments. Hidden behind a per-school switch, off by default. | Nothing new (step 1 must be applied first) |
-| 3. Screens | Courses, timetable, taking attendance per lesson, enrolling a student in a class. | Nothing new |
+| 2. The app reads and writes them (done) | New columns move into `TABLES`, repositories and services for courses, timetable, lessons and enrollments. Hidden behind a per-school switch, off by default. | Nothing new (step 1 must be applied first) |
+| 3. Screens (this change) | Courses, timetable, taking attendance per lesson, enrolling a student in a class. Shown only when the school's switch is on. | One small rule change so course teachers can see their students and mark lessons, with the owner's go-ahead |
 | 4. Fees and pay | Invoice lines for course, package and per-lesson fees; per-lesson teacher pay. | Nothing new |
 
 ## Step 1: the tables
@@ -99,3 +99,66 @@ Nothing changes on screen and nothing changes in the database. What changes in t
 
 Google Sheets deployments must run `npm run sheets:init` once after deploying this, to add the new columns
 and tabs. The live site uses Supabase, which has them since step 1.
+
+## Step 3: the screens
+
+All of this shows only when the school's courses switch is on. With it off (today) nothing changes on screen.
+
+- **Settings:** a "Courses" card with a button to switch courses on or off, with an optional reason.
+  Principals and admins only; the change is written to the audit log.
+- **Menu:** "Courses" (principals and admins) and "Timetable" (everyone) appear after "Classes" when the
+  switch is on.
+- **Courses page** (`/admin/courses`): course classes with their course, teacher and room, a form to add a
+  class group, and the list of courses with their fee plan and price, each editable, plus a form to add one.
+- **Course class page** (`/admin/courses/<class id>`): weekly slots (add, change, end), making the lessons
+  for a date range, the lessons from a week ago to four weeks ahead with a cancel button, a make-up lesson
+  form, the students with pause, finish and drop, an enroll form and the class details.
+- **Timetable** (`/admin/timetable?week=YYYY-MM-DD`): one week of lessons by day. A teacher sees the classes
+  they teach.
+- **Lesson page** (`/admin/timetable/<lesson id>`): the lesson's state, "Mark as held" for its teacher or an
+  admin, cancel for an admin, and the attendance sheet for the lesson. It reuses the daily attendance sheet.
+
+### Attendance per lesson
+
+`courseService.lessonSheet` and `saveLessonAttendance`. One row per student per lesson in
+`student_attendance`, with `session_id` set, the lesson's class and the lesson's date. The sheet lists the
+students enrolled (active, started by the lesson's date) plus anyone already marked; unsaved students
+show as present. Saving is refused for a cancelled lesson, a lesson that has not happened yet, a student
+not in the class, and, for a teacher, a lesson more than 7 days ago (admins can still fix it).
+
+Lesson marks never count as a whole-day mark: the daily sheet, meals and billing skip rows with a
+`session_id` (`latestPerStudentDate` in `src/lib/domain/billing.ts`), so a kindergarten child who also
+has an evening lesson keeps their own day mark. Tests: `tests/course-screens.test.ts`.
+
+### The rule change for teachers
+
+The live site reads data as the signed-in person, so the database rules apply. Today a teacher can only
+read students of their homeroom class and mark whole days for it. A course teacher who is not that child's
+homeroom teacher could not open the lesson sheet or save it. Admins are not affected.
+
+`supabase/migrations/20261213000000_course_teacher_rules.sql`:
+
+- `app_private.teaches_enrolled_student`: true when the person teaches a class (homeroom, slot or lesson)
+  that the student is enrolled in (active or paused).
+- Teachers may read those students, and read and write attendance for any class they teach.
+- The attendance guard keeps the old checks for whole-day marks. A lesson mark must name a lesson of that
+  class on that date that is not cancelled, for a student enrolled in the class; a change may not move a
+  mark to another student, date or lesson.
+
+Test locally (never touches Supabase):
+
+```bash
+PGHOST=/tmp/pg PGPORT=5433 PGUSER=postgres bash scripts/test-course-teacher-rules.sh
+```
+
+It checks the rules before and after, what a course teacher can and cannot do, that running it twice is
+harmless, and that the undo puts back the original rules exactly.
+
+Apply to the live database only with the owner's go-ahead, after a backup as in step 1, and after this step
+is deployed. Until then the screens work for principals and admins, and the switch can stay off.
+
+### Undo
+
+Switch courses off in Settings: the screens and menu links go away and nothing else changes. To remove the
+rule change, run `supabase/rollback/20261213000000_course_teacher_rules_down.sql`. If step 1 is ever undone
+as well, run this one first, then `20261212000000_courses_down.sql`.
