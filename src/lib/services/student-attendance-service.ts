@@ -22,7 +22,8 @@ export interface AttendanceSheetRow {
 
 export function studentAttendanceService(repos: Repositories) {
   async function allowedClasses(actor: Actor): Promise<SchoolClass[]> {
-    const classes = (await repos.classes.list()).filter((c) => c.status === "active");
+    // Daily attendance is for kindergarten classes; course classes take attendance per lesson.
+    const classes = (await repos.classes.list()).filter((c) => c.status === "active" && c.kind !== "course");
     const sorted = classes.sort((a, b) => a.class_name.localeCompare(b.class_name, "vi"));
     return isAdminRole(actor.role) ? sorted : sorted.filter((c) => c.assigned_teacher === actor.staff_id);
   }

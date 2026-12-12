@@ -77,13 +77,23 @@ describe("courses database change", () => {
     expect(checkValues(/staff_pay_type_check check \(pay_type in \(([^)]*)\)/)).toEqual([...PAY_TYPES]);
   });
 
-  it("keeps the new columns out of TABLES until the live database has them", () => {
-    // The Supabase driver writes every column in TABLES. Moving these in before the migration is
-    // applied to the live database would make saving a class, staff member or payroll fail.
+  it("puts the new tables and columns in TABLES, so every storage backend reads and writes them", () => {
     for (const [key, columns] of Object.entries(COURSE_COLUMNS_ON_EXISTING_TABLES)) {
-      const existing = Object.keys(TABLES[key as keyof typeof COURSE_COLUMNS_ON_EXISTING_TABLES].columns);
-      for (const col of Object.keys(columns)) expect(existing, `${key}.${col}`).not.toContain(col);
+      const existing = TABLES[key as keyof typeof COURSE_COLUMNS_ON_EXISTING_TABLES].columns as Record<string, string>;
+      for (const [col, type] of Object.entries(columns)) expect(existing[col], `${key}.${col}`).toBe(type);
     }
+    for (const [key, schema] of Object.entries(COURSE_TABLES)) expect(TABLES[key as keyof typeof COURSE_TABLES], key).toEqual(schema);
+  });
+
+  it("writes the database's own default where it only allows certain values", () => {
+    // Rows saved without these (older code, or Google Sheets rows from before) must not break the database checks.
+    expect(TABLES.classes.defaults.kind).toBe("homeroom");
+    expect(TABLES.staff.defaults.pay_type).toBe("hourly");
+    expect(migration).toMatch(/classes add column if not exists kind text not null default 'homeroom'/);
+    expect(migration).toMatch(/staff add column if not exists pay_type text not null default 'hourly'/);
+    expect(COURSE_TABLES.courses.defaults).toEqual({ fee_plan: "monthly", status: "active" });
+    expect(COURSE_TABLES.classSessions.defaults).toEqual({ status: "scheduled" });
+    expect(COURSE_TABLES.enrollments.defaults).toEqual({ status: "active" });
   });
 
   it("drops every new table in the undo", () => {

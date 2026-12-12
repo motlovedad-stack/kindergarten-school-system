@@ -9,8 +9,8 @@ It is done in small steps. Each one is safe on its own and the app keeps working
 
 | Step | What changes | Live database |
 | --- | --- | --- |
-| 1. Tables only (this change) | New tables, new columns with defaults, rules, one enrollment per current student. The app does not use them yet. | Apply the migration, with the owner's go-ahead |
-| 2. The app reads and writes them | New columns move into `TABLES`, repositories and services for courses, timetable, lessons and enrollments. Hidden behind a per-school switch, off by default. | Nothing new (step 1 must be applied first) |
+| 1. Tables only (done, applied to the live database) | New tables, new columns with defaults, rules, one enrollment per current student. The app does not use them yet. | Apply the migration, with the owner's go-ahead |
+| 2. The app reads and writes them (this change) | New columns move into `TABLES`, repositories and services for courses, timetable, lessons and enrollments. Hidden behind a per-school switch, off by default. | Nothing new (step 1 must be applied first) |
 | 3. Screens | Courses, timetable, taking attendance per lesson, enrolling a student in a class. | Nothing new |
 | 4. Fees and pay | Invoice lines for course, package and per-lesson fees; per-lesson teacher pay. | Nothing new |
 
@@ -37,8 +37,7 @@ they teach (homeroom teacher, or teacher of a slot or lesson) and may only mark 
 with a note. Invoice lines are admin-only. Nothing can be deleted or moved to another school by a
 signed-in login. The rules on the existing tables are not changed in this step.
 
-The app-side list of these tables is `src/lib/repositories/course-schema.ts`. It stays out of `TABLES`
-until the live database has the new columns, because the Supabase driver writes every column in `TABLES`.
+The app-side list of these tables is `src/lib/repositories/course-schema.ts`; step 2 adds it to `TABLES`.
 `tests/course-schema.test.ts` checks that the list and the migration match.
 
 ### Test locally (never touches Supabase)
@@ -64,5 +63,39 @@ This must happen before step 2 is deployed.
 
 ### Undo
 
-Run `supabase/rollback/20261212000000_courses_down.sql` before step 2 is deployed. It drops the new tables
-(and anything typed into them), columns, indexes and rules. Existing data is not changed.
+Step 2 reads and writes the new columns, so first go back to a version of the app from before step 2.
+Then run `supabase/rollback/20261212000000_courses_down.sql`. It drops the new tables (and anything typed
+into them), columns, indexes and rules. Existing data is not changed.
+
+## Step 2: the app reads and writes them
+
+Nothing changes on screen and nothing changes in the database. What changes in the code:
+
+- `TABLES` now lists the new tables and columns, so every backend (Supabase, Google Sheets, memory) reads
+  and writes them. A string column can have a default (`classes.kind` = `homeroom`, `staff.pay_type` =
+  `hourly`), used when a row is read without it (older Google Sheets rows) and when it is written without it,
+  so rows saved by the kindergarten code always pass the database checks.
+- New domain types in `src/lib/domain/courses.ts`. The new fields on classes, staff, attendance and payroll
+  are optional in the types: missing means "as before" (a kindergarten class, an hourly teacher, a whole-day
+  attendance mark, no lesson pay).
+- `courses_enabled` in the school settings, off by default. `settingsService.setCoursesEnabled` switches it
+  (principals and admins). Saving the settings form keeps whatever it is.
+- `src/lib/services/course-service.ts`, used only when the switch is on (otherwise every call refuses):
+  - courses, and class groups of a course (`kind = course`);
+  - weekly slots, refused when the teacher or the room already has another class at that time;
+    ending a slot cancels its later lessons (nothing is deleted);
+  - making the lessons of a class from its slots for a date range, at most 190 days at a time. Running it
+    again adds nothing twice, and it stays inside the class's start and end dates. A lesson names the slot's
+    teacher, or the class teacher when the slot has none, because the database lets a teacher mark only
+    lessons that name them;
+  - make-up lessons added by hand, cancelling, and marking a lesson held (its teacher or an admin, once);
+  - the timetable for a date range: admins see everything, a teacher sees the classes they teach;
+  - enrolling a student in a course class (once at a time, up to the class size), pausing, finishing,
+    dropping and bringing back; the roster of a class.
+- Permissions: `courses:manage` (principals and admins) and `lessons:teach` (everyone).
+- Kindergarten screens only see kindergarten classes: the class list, a student's class and daily
+  attendance leave course classes out. A kindergarten class's students stay in `students.class_id`; the
+  enrollments made for them in step 1 are not used by the app yet. Fees and pay are unchanged (step 4).
+
+Google Sheets deployments must run `npm run sheets:init` once after deploying this, to add the new columns
+and tabs. The live site uses Supabase, which has them since step 1.

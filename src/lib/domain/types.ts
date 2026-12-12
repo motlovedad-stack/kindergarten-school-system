@@ -1,3 +1,5 @@
+import type { ClassKind, PayType } from "./courses";
+
 export const ROLES = ["principal", "admin", "teacher"] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -44,6 +46,10 @@ export interface Staff {
   profile_picture_url: string;
   created_at: string;
   updated_at: string;
+  /** How this person is paid. Missing = "hourly", as everyone was before courses. */
+  pay_type?: PayType;
+  /** Pay for one lesson taught (pay_type "per_session" or "both"). */
+  session_rate?: number;
 }
 
 export interface Attendance {
@@ -96,7 +102,9 @@ export interface AttendanceAudit {
 
 export interface AdminAudit {
   audit_id: string;
-  entity_type: "user" | "staff" | "student" | "class" | "settings" | "payroll" | "student_attendance" | "invoice" | "school";
+  entity_type:
+    | "user" | "staff" | "student" | "class" | "settings" | "payroll" | "student_attendance" | "invoice" | "school"
+    | "course" | "class_schedule" | "class_session" | "enrollment";
   entity_id: string;
   action: string;
   old_value: string;
@@ -136,6 +144,15 @@ export interface SchoolClass {
   status: "active" | "inactive";
   default_tuition_fee: number; // per month, in the center's currency
   default_meal_fee_per_day: number; // per day, in the center's currency
+  // Courses (docs/COURSES.md). Missing = a kindergarten class, as every class was before courses.
+  kind?: ClassKind;
+  course_id?: string;
+  start_date?: string; // YYYY-MM-DD or ""
+  end_date?: string;
+  room?: string;
+  capacity?: number | null; // null = no limit
+  /** Pay per lesson for this class's teacher; null = the teacher's own session_rate. */
+  teacher_session_rate?: number | null;
 }
 
 export const STUDENT_ATTENDANCE_STATUSES = ["present", "excused_absent", "unexcused_absent"] as const;
@@ -151,6 +168,8 @@ export interface StudentAttendance {
   note: string;
   marked_by: string; // staff_id
   updated_at: string;
+  /** The lesson this mark is for; "" or missing = the whole day, as kindergarten attendance is. */
+  session_id?: string;
 }
 
 /** Monthly tuition invoice. One row per (student_id, billing_month). */
@@ -187,6 +206,9 @@ export interface PayrollSummary {
   approval_status: "draft" | "final";
   generated_by: string;
   generated_at: string;
+  /** Lessons taught and their pay (per-lesson pay, from step 4). Missing = 0. */
+  sessions_count?: number;
+  session_pay?: number;
 }
 
 export interface SchoolSettings {
@@ -215,6 +237,8 @@ export interface SchoolSettings {
   payment_qr_image: string;
   /** How parents should pay, shown under the QR and in the parent message (bank, account, e-wallet number). */
   payment_instructions: string;
+  /** Courses, timetable and enrollments (docs/COURSES.md). Off until the centre switches it on. */
+  courses_enabled: boolean;
 }
 
 export const PAYMENT_METHODS = ["vietqr", "own_qr"] as const;
@@ -240,6 +264,7 @@ export const DEFAULT_SETTINGS: SchoolSettings = {
   payment_method: "vietqr",
   payment_qr_image: "",
   payment_instructions: "",
+  courses_enabled: false,
 };
 
 /** One GPS reading as reported by the browser. All fields optional: permission may be denied. */

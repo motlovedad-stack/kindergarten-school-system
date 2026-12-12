@@ -9,7 +9,11 @@ import { auditAdmin } from "./audit";
 
 export function studentService(repos: Repositories) {
   async function assertClass(classId: string) {
-    if (classId && !(await repos.classes.findById(classId))) throw new ValidationError("Lớp không tồn tại.");
+    if (!classId) return;
+    const cls = await repos.classes.findById(classId);
+    if (!cls) throw new ValidationError("Lớp không tồn tại.");
+    // A student's own class is a kindergarten (homeroom) class; course classes take students through enrollments.
+    if (cls.kind === "course") throw new ValidationError("Đây là lớp của khóa học. Hãy ghi danh học sinh vào lớp này.");
   }
   return {
     async list(actor: Actor, f: { q?: string; classId?: string; status?: string } = {}) {
@@ -54,7 +58,8 @@ export function studentService(repos: Repositories) {
     },
     async listClasses(actor: Actor) {
       assertCan(actor, "students:manage");
-      return (await repos.classes.list()).sort((a, b) => a.class_name.localeCompare(b.class_name, "vi"));
+      // Kindergarten classes only; course classes are managed in courseService.
+      return (await repos.classes.list()).filter((c) => c.kind !== "course").sort((a, b) => a.class_name.localeCompare(b.class_name, "vi"));
     },
     async saveClass(actor: Actor, id: string | null, raw: unknown) {
       assertCan(actor, "students:manage");
@@ -68,6 +73,7 @@ export function studentService(repos: Repositories) {
       }
       const current = await repos.classes.findById(id);
       if (!current) throw new NotFoundError("Lớp");
+      if (current.kind === "course") throw new ValidationError("Đây là lớp của khóa học.");
       const updated = await repos.classes.update(id, input);
       const d = diff(current, updated);
       if (Object.keys(d.new).length) await auditAdmin(repos, { entity_type: "class", entity_id: id, action: "update", old: d.old, new: d.new, by: actor.user_id });

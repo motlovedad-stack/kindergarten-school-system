@@ -79,6 +79,7 @@ function settingsRepo(driver: TableDriver): SettingsRepo {
         payment_method: map.get("payment_method") === "own_qr" ? "own_qr" : "vietqr",
         payment_qr_image: map.get("payment_qr_image") ?? "",
         payment_instructions: map.get("payment_instructions") ?? "",
+        courses_enabled: (map.get("courses_enabled") ?? "").toLowerCase() === "true",
       };
     },
     async save(settings) {
@@ -148,6 +149,11 @@ export function createRepositories(driver: TableDriver): Repositories {
     settings: settingsRepo(driver),
     studentAttendance: withCreateMany<import("../domain/types").StudentAttendance>(TABLES.studentAttendance),
     invoices: withCreateMany<import("../domain/types").Invoice>(TABLES.invoices),
+    courses: entityRepo(driver, TABLES.courses),
+    classSchedules: entityRepo(driver, TABLES.classSchedules),
+    classSessions: withCreateMany<import("../domain/courses").ClassSession>(TABLES.classSessions),
+    enrollments: entityRepo(driver, TABLES.enrollments),
+    invoiceLines: withCreateMany<import("../domain/courses").InvoiceLine>(TABLES.invoiceLines),
     payroll: {
       ...payroll,
       async createMany(rows) {

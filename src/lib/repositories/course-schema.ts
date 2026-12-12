@@ -4,32 +4,19 @@ import type { TableSchema } from "./schema";
  * Courses and timetable: the tables and columns added by
  * supabase/migrations/20261212000000_courses.sql (see docs/COURSES.md).
  *
- * Kept out of TABLES on purpose, for now. The Supabase driver writes every column listed in TABLES,
- * so listing a column there before the live database has it would make saves fail. The next step
- * moves these into TABLES once the migration has been applied to the live database.
+ * schema.ts adds these to TABLES. The Supabase driver writes every column listed there, so the
+ * migration must be applied to a database before this code runs against it.
+ * tests/course-schema.test.ts checks that this list and the migration match.
  */
 
 const s = "string" as const;
 const n = "number" as const;
 const nn = "nullable_number" as const;
 
-export const CLASS_KINDS = ["homeroom", "course"] as const;
-export type ClassKind = (typeof CLASS_KINDS)[number];
-
-export const FEE_PLANS = ["monthly", "per_course", "package", "per_session"] as const;
-export type FeePlan = (typeof FEE_PLANS)[number];
-
-export const COURSE_STATUSES = ["active", "archived"] as const;
-export type CourseStatus = (typeof COURSE_STATUSES)[number];
-
-export const SESSION_STATUSES = ["scheduled", "held", "cancelled", "makeup"] as const;
-export type SessionStatus = (typeof SESSION_STATUSES)[number];
-
-export const ENROLLMENT_STATUSES = ["active", "paused", "finished", "dropped"] as const;
-export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number];
-
-export const PAY_TYPES = ["hourly", "per_session", "both"] as const;
-export type PayType = (typeof PAY_TYPES)[number];
+export {
+  CLASS_KINDS, FEE_PLANS, COURSE_STATUSES, SESSION_STATUSES, ENROLLMENT_STATUSES, PAY_TYPES,
+  type ClassKind, type FeePlan, type CourseStatus, type SessionStatus, type EnrollmentStatus, type PayType,
+} from "../domain/courses";
 
 export const COURSE_TABLES = {
   courses: {
@@ -39,6 +26,7 @@ export const COURSE_TABLES = {
       course_id: s, name: s, subject: s, level: s, total_sessions: n, session_minutes: n,
       fee_plan: s, price: n, package_sessions: n, status: s, created_at: s, updated_at: s,
     },
+    defaults: { fee_plan: "monthly", status: "active" },
   },
   classSchedules: {
     name: "Class_Schedules",
@@ -55,6 +43,7 @@ export const COURSE_TABLES = {
       session_id: s, class_id: s, schedule_id: s, date: s, start_time: s, end_time: s, room: s,
       teacher_id: s, status: s, note: s, held_at: s, created_at: s, updated_at: s,
     },
+    defaults: { status: "scheduled" },
   },
   enrollments: {
     name: "Enrollments",
@@ -63,6 +52,7 @@ export const COURSE_TABLES = {
       enrollment_id: s, student_id: s, class_id: s, start_date: s, end_date: s, status: s,
       price_override: nn, created_at: s, updated_at: s,
     },
+    defaults: { status: "active" },
   },
   invoiceLines: {
     name: "Invoice_Lines",

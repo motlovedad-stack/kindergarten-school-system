@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PAYMENT_METHODS, ROLES, STUDENT_ATTENDANCE_STATUSES, STUDENT_STATUSES } from "../domain/types";
+import { COURSE_STATUSES, ENROLLMENT_STATUSES, FEE_PLANS } from "../domain/courses";
 import { COUNTRIES, DEFAULT_COUNTRY, DEFAULT_CURRENCY, DEFAULT_TIME_ZONE, MAX_QR_IMAGE_CHARS, isKnownCurrency, isValidTimeZone } from "../domain/locale";
 import { ValidationError } from "../errors";
 import { PASSWORD_MIN_LENGTH } from "../auth/types";
@@ -107,6 +108,8 @@ export const settingsSchema = z.object({
     .optional()
     .default(""),
   payment_instructions: z.string().trim().max(500).optional().default(""),
+  // Switched on with settingsService.setCoursesEnabled; the settings form leaves it as it is.
+  courses_enabled: boolish.optional().default(false),
 });
 
 export const studentAttendanceSaveSchema = z.object({
@@ -153,6 +156,82 @@ export const clockSchema = z.object({
 export const dateRangeSchema = z
   .object({ from: date, to: date })
   .refine((r) => r.from <= r.to, "Ngày bắt đầu phải trước ngày kết thúc");
+
+// ---- Courses and timetable (docs/COURSES.md) ----
+
+const clock = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ không hợp lệ (HH:MM)");
+const count = (max: number) => z.coerce.number().int("Chỉ nhập số nguyên").min(0, "Không được âm").max(max);
+const optionalMoney = z.preprocess(
+  (v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.replace(/[.,\s]/g, "")) : v),
+  z.number({ error: "Số tiền không hợp lệ" }).int("Chỉ nhập số nguyên").min(0, "Không được âm").max(1_000_000_000).nullable(),
+);
+const endsAfterStart = (r: { start_time: string; end_time: string }) => r.end_time > r.start_time;
+const datesInOrder = (a: string, b: string) => !a || !b || a <= b;
+
+export const courseSchema = z
+  .object({
+    name: trimmed(120).min(1, "Vui lòng nhập tên khóa học"),
+    subject: optionalText(80),
+    level: optionalText(80),
+    total_sessions: count(1000).default(0),
+    session_minutes: count(600).default(0),
+    fee_plan: z.enum(FEE_PLANS).default("monthly"),
+    price: money,
+    package_sessions: count(1000).default(0),
+    status: z.enum(COURSE_STATUSES).default("active"),
+  })
+  .refine((c) => c.fee_plan !== "package" || c.package_sessions > 0, { message: "Nhập số buổi của một gói", path: ["package_sessions"] });
+
+export const courseClassSchema = z
+  .object({
+    class_name: trimmed(60).min(1, "Vui lòng nhập tên lớp"),
+    course_id: z.string().trim().min(1, "Chọn khóa học").max(40),
+    assigned_teacher: optionalText(40),
+    status: z.enum(["active", "inactive"]).default("active"),
+    start_date: optionalDate,
+    end_date: optionalDate,
+    room: optionalText(40),
+    capacity: z.preprocess(
+      (v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v) : v),
+      z.number({ error: "Sĩ số phải là số" }).int().min(1).max(1000).nullable(),
+    ),
+    teacher_session_rate: optionalMoney,
+  })
+  .refine((c) => datesInOrder(c.start_date, c.end_date), { message: "Ngày bắt đầu phải trước ngày kết thúc", path: ["end_date"] });
+
+export const scheduleSchema = z
+  .object({
+    weekday: z.coerce.number().int().min(1, "Thứ không hợp lệ").max(7, "Thứ không hợp lệ"),
+    start_time: clock,
+    end_time: clock,
+    room: optionalText(40),
+    teacher_id: optionalText(40),
+    valid_from: optionalDate,
+    valid_to: optionalDate,
+  })
+  .refine(endsAfterStart, { message: "Giờ kết thúc phải sau giờ bắt đầu", path: ["end_time"] })
+  .refine((r) => datesInOrder(r.valid_from, r.valid_to), { message: "Ngày bắt đầu phải trước ngày kết thúc", path: ["valid_to"] });
+
+/** A lesson added by hand: a make-up or extra lesson. */
+export const sessionAddSchema = z
+  .object({
+    date: date,
+    start_time: clock,
+    end_time: clock,
+    room: optionalText(40),
+    teacher_id: optionalText(40),
+    note: optionalText(200),
+  })
+  .refine(endsAfterStart, { message: "Giờ kết thúc phải sau giờ bắt đầu", path: ["end_time"] });
+
+export const enrollmentSchema = z.object({
+  student_id: z.string().trim().min(1, "Chọn học sinh").max(40),
+  class_id: z.string().trim().min(1, "Chọn lớp").max(40),
+  start_date: optionalDate,
+  price_override: optionalMoney,
+});
+
+export const enrollmentStatusSchema = z.enum(ENROLLMENT_STATUSES);
 
 /** Parses or throws a ValidationError with a readable message and per-field errors. */
 /** Owner console: a new school and its first principal. */

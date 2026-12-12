@@ -3,6 +3,8 @@
  * Column order here = column order in the Google Sheet (header row).
  * Changing order is safe (the Sheets driver maps by header name); renaming a column is a migration.
  */
+import { COURSE_COLUMNS_ON_EXISTING_TABLES as COURSE_COLS, COURSE_TABLES } from "./course-schema";
+
 export type ColumnType = "string" | "number" | "nullable_number" | "boolean";
 
 export interface TableSchema {
@@ -10,6 +12,12 @@ export interface TableSchema {
   idColumn: string;
   columns: Record<string, ColumnType>;
   appendOnly?: boolean;
+  /**
+   * Values used for a string column that is empty or missing: when a row is read (rows written before
+   * the column existed, e.g. on Google Sheets) and when a row is written without it. Needed where the
+   * database only allows certain values, like classes.kind.
+   */
+  defaults?: Record<string, string>;
 }
 
 const s = "string" as const;
@@ -33,7 +41,9 @@ export const TABLES = {
       staff_id: s, full_name: s, email: s, username: s, phone: s, job_title: s, role: s,
       employment_status: s, hourly_rate: n, start_date: s, profile_picture_url: s,
       created_at: s, updated_at: s,
+      ...COURSE_COLS.staff,
     },
+    defaults: { pay_type: "hourly" },
   },
   attendance: {
     name: "Attendance",
@@ -82,12 +92,14 @@ export const TABLES = {
     columns: {
       class_id: s, class_name: s, age_group: s, assigned_teacher: s, status: s,
       default_tuition_fee: n, default_meal_fee_per_day: n,
+      ...COURSE_COLS.classes,
     },
+    defaults: { kind: "homeroom" },
   },
   studentAttendance: {
     name: "Student_Attendance",
     idColumn: "id",
-    columns: { id: s, student_id: s, class_id: s, date: s, status: s, note: s, marked_by: s, updated_at: s },
+    columns: { id: s, student_id: s, class_id: s, date: s, status: s, note: s, marked_by: s, updated_at: s, ...COURSE_COLS.studentAttendance },
   },
   invoices: {
     name: "Invoices",
@@ -110,8 +122,11 @@ export const TABLES = {
       payroll_id: s, staff_id: s, period_start: s, period_end: s, approved_minutes: n,
       pending_records: n, hourly_rate: n, estimated_salary: n, approval_status: s,
       generated_by: s, generated_at: s,
+      ...COURSE_COLS.payroll,
     },
   },
+  // Courses and timetable (docs/COURSES.md). Used only by schools with courses switched on.
+  ...COURSE_TABLES,
 } satisfies Record<string, TableSchema>;
 
 export type TableKey = keyof typeof TABLES;
@@ -136,7 +151,7 @@ export function decodeRow<T>(schema: TableSchema, raw: RawRow): T {
     const v = raw[col];
     switch (type) {
       case "string":
-        out[col] = v == null ? "" : String(v);
+        out[col] = v == null || v === "" ? (schema.defaults?.[col] ?? "") : String(v);
         break;
       case "number": {
         const num = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, ""));
@@ -168,7 +183,7 @@ export function encodeRow(schema: TableSchema, entity: Record<string, unknown>):
     else if (type === "number") out[col] = typeof v === "number" && Number.isFinite(v) ? v : 0;
     else if (type === "nullable_number")
       out[col] = typeof v === "number" && Number.isFinite(v) ? v : "";
-    else out[col] = v == null ? "" : String(v);
+    else out[col] = v == null || v === "" ? (schema.defaults?.[col] ?? "") : String(v);
   }
   return out;
 }

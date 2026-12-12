@@ -2,6 +2,7 @@ import type {
   AdminAudit, Attendance, AttendanceAudit, PayrollSummary, SchoolClass, SchoolSettings,
   Staff, Student, User, StudentAttendance, Invoice,
 } from "../domain/types";
+import type { ClassSchedule, ClassSession, Course, Enrollment, InvoiceLine } from "../domain/courses";
 
 export interface EntityRepo<T> {
   list(opts?: { fresh?: boolean }): Promise<T[]>;
@@ -45,4 +46,10 @@ export interface Repositories {
   payroll: EntityRepo<PayrollSummary> & { createMany(rows: PayrollSummary[]): Promise<void> };
   studentAttendance: EntityRepo<StudentAttendance> & { createMany(rows: StudentAttendance[]): Promise<void> };
   invoices: EntityRepo<Invoice> & { createMany(rows: Invoice[]): Promise<void> };
+  // Courses and timetable (docs/COURSES.md). Only used when the school has courses switched on.
+  courses: EntityRepo<Course>;
+  classSchedules: EntityRepo<ClassSchedule>;
+  classSessions: EntityRepo<ClassSession> & { createMany(rows: ClassSession[]): Promise<void> };
+  enrollments: EntityRepo<Enrollment>;
+  invoiceLines: EntityRepo<InvoiceLine> & { createMany(rows: InvoiceLine[]): Promise<void> };
 }
