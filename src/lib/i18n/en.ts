@@ -572,9 +572,39 @@ export const EN: Record<string, string> = {
   "Múi giờ không hợp lệ": "Unknown time zone",
   "Loại tiền không hợp lệ": "Unknown currency",
 
+  // Courses and timetable (docs/COURSES.md)
+  "Trường chưa bật tính năng khóa học.": "Courses are not switched on for this school.",
+  "Lớp này là lớp mẫu giáo, không thuộc khóa học nào.": "This is a kindergarten class, not part of a course.",
+  "Giáo viên không tồn tại hoặc đã nghỉ.": "That teacher doesn't exist or has left.",
+  "Khóa học": "Course",
+  "Khóa học không tồn tại.": "That course doesn't exist.",
+  "Khóa học đã lưu trữ.": "That course is archived.",
+  "Sĩ số nhỏ hơn số học sinh đang học trong lớp.": "The class size is smaller than the number of students in the class.",
+  "Lịch học": "Timetable slot",
+  "Ngày kết thúc phải sau ngày bắt đầu của lịch.": "The end date must be after the slot's start date.",
+  "Lịch học đã kết thúc": "Timetable slot ended",
+  "Lớp đã ngừng hoạt động.": "That class is inactive.",
+  "Buổi học": "Lesson",
+  "Ghi danh": "Enrollment",
+  "Chỉ hủy được buổi học chưa diễn ra.": "Only lessons that haven't happened yet can be cancelled.",
+  "Buổi học này đã được đánh dấu hoặc đã hủy.": "This lesson is already marked or cancelled.",
+  "Học sinh đã nghỉ học.": "That student has left.",
+  "Học sinh đã có trong lớp này.": "That student is already in this class.",
+  "Lớp đã đủ sĩ số.": "This class is full.",
+  "Đây là lớp của khóa học. Hãy ghi danh học sinh vào lớp này.": "This is a course class. Enroll the student in it instead.",
+  "Đây là lớp của khóa học.": "This is a course class.",
+  "Giờ không hợp lệ (HH:MM)": "Invalid time (HH:MM)",
+  "Vui lòng nhập tên khóa học": "Please enter the course name",
+  "Nhập số buổi của một gói": "Enter the number of lessons in a package",
+  "Chọn khóa học": "Choose a course",
+  "Sĩ số phải là số": "Class size must be a number",
+  "Thứ không hợp lệ": "Invalid weekday",
+  "Giờ kết thúc phải sau giờ bắt đầu": "The end time must be after the start time",
+  "Chọn học sinh": "Choose a student",
+  "Chọn lớp": "Choose a class",
 };
 
-const WHAT: Record<string, string> = { "nhân sự": "Staff member", "bản ghi chấm công": "Attendance record", "tài khoản đăng nhập": "Login account", "Hóa đơn": "Invoice", "Học sinh": "Student", "Lớp": "Class", "trường": "School" };
+const WHAT: Record<string, string> = { "nhân sự": "Staff member", "bản ghi chấm công": "Attendance record", "tài khoản đăng nhập": "Login account", "Hóa đơn": "Invoice", "Học sinh": "Student", "Lớp": "Class", "trường": "School", "Khóa học": "Course", "Lịch học": "Timetable slot", "Buổi học": "Lesson", "Ghi danh": "Enrollment" };
 
 /** Messages built with values at runtime (services, GPS checks). */
 export const EN_PATTERNS: [RegExp, (...m: string[]) => string][] = [
@@ -584,4 +614,7 @@ export const EN_PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Cách trường (\d+) m \(cho phép (\d+) m\)$/, (_, a, b) => `${a} m from school (allowed ${b} m)`],
   [/^Mật khẩu phải có ít nhất (\d+) ký tự$/, (_, n) => `Password must be at least ${n} characters`],
   [/^Giáo viên chỉ sửa điểm danh trong (\d+) ngày gần nhất\. (.*)$/, (_, n) => `Teachers can only edit attendance for the last ${n} days. Please contact an administrator.`],
+  [/^Giáo viên đã có lịch dạy lớp (.+) vào giờ này\.$/, (_, c) => `The teacher already teaches ${c} at this time.`],
+  [/^Phòng (.+) đã có lớp (.+) vào giờ này\.$/, (_, r, c) => `Room ${r} already has ${c} at this time.`],
+  [/^Tối đa (\d+) ngày mỗi lần\.$/, (_, n) => `At most ${n} days at a time.`],
 ];
