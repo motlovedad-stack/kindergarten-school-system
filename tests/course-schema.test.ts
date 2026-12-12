@@ -71,7 +71,7 @@ describe("courses database change", () => {
   it("allows the same values in the database as the app", () => {
     expect(checkValues(/classes_kind_check check \(kind in \(([^)]*)\)/)).toEqual([...CLASS_KINDS]);
     expect(checkValues(/fee_plan text [^\n]*check \(fee_plan in \(([^)]*)\)/)).toEqual([...FEE_PLANS]);
-    expect(checkValues(/status text not null default 'active' check \(status in \(('active', 'archived'))\)/)).toEqual([...COURSE_STATUSES]);
+    expect(checkValues(/status text not null default 'active' check \(status in \(('active', 'archived')\)/)).toEqual([...COURSE_STATUSES]);
     expect(checkValues(/status text not null default 'scheduled' check \(status in \(([^)]*)\)/)).toEqual([...SESSION_STATUSES]);
     expect(checkValues(/status text not null default 'active' check \(status in \(('active', 'paused'[^)]*)\)/)).toEqual([...ENROLLMENT_STATUSES]);
     expect(checkValues(/staff_pay_type_check check \(pay_type in \(([^)]*)\)/)).toEqual([...PAY_TYPES]);
