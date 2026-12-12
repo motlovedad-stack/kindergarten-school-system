@@ -52,7 +52,7 @@ describe.skipIf(!URL)("database rules with the app's real flows", () => {
     const env = { ...process.env, PGHOST: u.searchParams.get("host") ?? u.hostname, PGPORT: u.searchParams.get("port") ?? (u.port || "5432"), PGUSER: u.username || "postgres", PGOPTIONS: "-c client_min_messages=warning" };
     execFileSync("dropdb", ["--if-exists", DB], { env });
     execFileSync("createdb", [DB], { env });
-    for (const f of ["supabase/tests/local-supabase-stub.sql", "supabase/migrations/20261208000000_app_tables.sql", "supabase/migrations/20261209000000_schools.sql", "supabase/migrations/20261210000000_school_rls.sql"])
+    for (const f of ["supabase/tests/local-supabase-stub.sql", "supabase/migrations/20261208000000_app_tables.sql", "supabase/migrations/20261209000000_schools.sql", "supabase/migrations/20261210000000_school_rls.sql", "supabase/migrations/20261212000000_courses.sql"])
       execFileSync("psql", ["-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", path.join(ROOT, f)], { env });
     execFileSync("psql", ["-X", "-q", "-d", DB, "-c", "insert into public.schools (school_id, name, code) values ('SCH-2','Second','second')"], { env });
     const conn = { host: env.PGHOST, port: Number(env.PGPORT), user: env.PGUSER, database: DB };
