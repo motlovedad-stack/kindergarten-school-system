@@ -4,6 +4,7 @@ import { useT } from "@/components/i18n";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveStudentAttendanceAction } from "@/app/actions/admin";
+import { saveLessonAttendanceAction } from "@/app/actions/courses";
 import { Alert, cx } from "@/components/ui";
 import type { StudentAttendanceStatus } from "@/lib/domain/types";
 
@@ -15,7 +16,8 @@ const OPTIONS: { value: StudentAttendanceStatus; label: string; on: string }[] =
   { value: "unexcused_absent", label: "Nghỉ không phép", on: "bg-rose-600 text-white border-rose-600" },
 ];
 
-export function AttendanceSheet({ classId, date, rows: initial }: { classId: string; date: string; rows: Row[] }) {
+/** The daily sheet of a kindergarten class, or with sessionId the sheet of one lesson of a course class. */
+export function AttendanceSheet({ classId, date, sessionId, rows: initial }: { classId: string; date: string; sessionId?: string; rows: Row[] }) {
   const t = useT();
   const router = useRouter();
   const [rows, setRows] = useState(initial);
@@ -38,7 +40,8 @@ export function AttendanceSheet({ classId, date, rows: initial }: { classId: str
     setSaving(true);
     setMsg(null);
     try {
-      const res = await saveStudentAttendanceAction({ classId, date, entries: rows.map((r) => ({ studentId: r.id, status: r.status, note: r.note })) });
+      const entries = rows.map((r) => ({ studentId: r.id, status: r.status, note: r.note }));
+      const res = sessionId ? await saveLessonAttendanceAction({ sessionId, entries }) : await saveStudentAttendanceAction({ classId, date, entries });
       setMsg(res.ok ? { ok: true, text: t("Đã lưu điểm danh ✓") } : { ok: false, text: res.error });
       if (res.ok) router.refresh();
     } catch {

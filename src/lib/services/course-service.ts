@@ -1,5 +1,5 @@
 import type { Repositories } from "../repositories/types";
-import type { Actor, SchoolClass, Student } from "../domain/types";
+import type { Actor, SchoolClass, Student, StudentAttendance, StudentAttendanceStatus } from "../domain/types";
 import type { ClassSchedule, ClassSession, Course, Enrollment, EnrollmentStatus } from "../domain/courses";
 import { newId, ID_PREFIX } from "../domain/ids";
 import { isAdminRole } from "../domain/permissions";
@@ -7,7 +7,7 @@ import { addDays, schoolDate } from "../domain/time";
 import { NotFoundError } from "../repositories/driver";
 import { AppError, AuthorizationError, ConflictError, ValidationError } from "../errors";
 import {
-  courseClassSchema, courseSchema, dateRangeSchema, enrollmentSchema, enrollmentStatusSchema, parse,
+  courseClassSchema, courseSchema, dateRangeSchema, enrollmentSchema, enrollmentStatusSchema, lessonAttendanceSaveSchema, parse,
   scheduleSchema, sessionAddSchema,
 } from "../validation/schemas";
 import { assertCan, diff, withLock } from "./util";
@@ -15,6 +15,15 @@ import { auditAdmin } from "./audit";
 
 /** The longest stretch of lessons made from the timetable in one go. */
 export const MAX_GENERATE_DAYS = 190;
+/** Teachers may fix a lesson's attendance up to this many days after it; admins any past lesson. Same as daily attendance. */
+export const LESSON_BACKDATE_DAYS = 7;
+
+export interface LessonSheetRow {
+  student: Student;
+  status: StudentAttendanceStatus;
+  note: string;
+  saved: boolean;
+}
 
 export class CoursesOffError extends AppError {
   constructor() {
@@ -79,6 +88,28 @@ export function courseService(repos: Repositories) {
     assertCan(actor, "lessons:teach");
     if (isAdminRole(actor.role)) return;
     if (!(await teaches(actor, cls))) throw new AuthorizationError();
+  }
+  async function getSession(sessionId: string) {
+    const s = await repos.classSessions.findById(sessionId);
+    if (!s) throw new NotFoundError("Buổi học");
+    return s;
+  }
+  /** The lesson's own teacher, anyone who teaches its class, or an admin. */
+  async function assertCanSeeLesson(actor: Actor, s: ClassSession, cls: SchoolClass) {
+    assertCan(actor, "lessons:teach");
+    if (isAdminRole(actor.role)) return;
+    if (s.teacher_id && s.teacher_id === actor.staff_id) return;
+    if (!(await teaches(actor, cls))) throw new AuthorizationError();
+  }
+  /** Lesson marks by student, latest first wins. */
+  function latestForLesson(rows: StudentAttendance[], sessionId: string) {
+    const map = new Map<string, StudentAttendance>();
+    for (const r of rows)
+      if (r.session_id === sessionId) {
+        const cur = map.get(r.student_id);
+        if (!cur || r.updated_at > cur.updated_at) map.set(r.student_id, r);
+      }
+    return map;
   }
   /** Another weekly slot that has the same teacher, or the same room, at an overlapping time. */
   async function findClash(cls: SchoolClass, slot: Omit<ClassSchedule, "created_at" | "updated_at">) {
@@ -326,6 +357,103 @@ export function courseService(repos: Repositories) {
         rows = rows.filter((s) => s.teacher_id === actor.staff_id || mine.has(s.class_id));
       }
       return rows.sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
+    },
+
+    /** A course class with its course, for its page. */
+    async courseClass(actor: Actor, classId: string) {
+      assertCan(actor, "courses:manage");
+      await settings();
+      const cls = await getCourseClass(classId);
+      return { cls, course: (await repos.courses.findById(cls.course_id ?? "")) ?? null };
+    },
+    /** One lesson and its class, for whoever may see it. */
+    async lesson(actor: Actor, sessionId: string) {
+      await settings();
+      const session = await getSession(sessionId);
+      const cls = await getClass(session.class_id);
+      await assertCanSeeLesson(actor, session, cls);
+      return { session, cls };
+    },
+
+    // ---- Attendance per lesson ----
+    /**
+     * Who is in the lesson and their mark. Students now enrolled (active), plus anyone already marked for it.
+     * Unsaved students default to "present", as on the daily sheet.
+     */
+    async lessonSheet(actor: Actor, sessionId: string) {
+      await settings();
+      const session = await getSession(sessionId);
+      const cls = await getClass(session.class_id);
+      await assertCanSeeLesson(actor, session, cls);
+      const [students, records, staff] = await Promise.all([repos.students.list(), repos.studentAttendance.list(), repos.staff.list()]);
+      const byId = new Map(students.map((x) => [x.student_id, x]));
+      const marks = latestForLesson(records, sessionId);
+      const ids = new Set<string>();
+      if (isCourseClass(cls)) {
+        for (const e of await openEnrollments(cls.class_id))
+          if (e.status === "active" && (!e.start_date || e.start_date <= session.date)) ids.add(e.student_id);
+      } else {
+        for (const x of students) if (x.class_id === cls.class_id && x.status === "active") ids.add(x.student_id);
+      }
+      for (const id of marks.keys()) ids.add(id);
+      const rows: LessonSheetRow[] = [...ids]
+        .flatMap((id) => {
+          const student = byId.get(id);
+          if (!student) return [];
+          const m = marks.get(id);
+          return [{ student, status: m?.status ?? "present", note: m?.note ?? "", saved: !!m }];
+        })
+        .sort((a, b) => a.student.full_name.localeCompare(b.student.full_name, "vi"));
+      const last = [...marks.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+      return {
+        session,
+        cls,
+        rows,
+        lastSaved: last ? { at: last.updated_at, by: staff.find((x) => x.staff_id === last.marked_by)?.full_name ?? "" } : null,
+      };
+    },
+    /** Saves the marks of one lesson. One row per (student, lesson); only changed rows are written. */
+    async saveLessonAttendance(actor: Actor, raw: unknown, now = new Date()) {
+      const input = parse(lessonAttendanceSaveSchema, raw);
+      const st = await settings();
+      const session = await getSession(input.sessionId);
+      const cls = await getClass(session.class_id);
+      await assertCanSeeLesson(actor, session, cls);
+      if (session.status === "cancelled") throw new ValidationError("Buổi học đã hủy, không cần điểm danh.");
+      const day = schoolDate(now, st.time_zone);
+      if (session.date > day) throw new ValidationError("Không thể điểm danh cho buổi học chưa diễn ra.");
+      if (!isAdminRole(actor.role) && session.date < addDays(day, -LESSON_BACKDATE_DAYS))
+        throw new AuthorizationError(`Giáo viên chỉ sửa điểm danh trong ${LESSON_BACKDATE_DAYS} ngày gần nhất. Vui lòng liên hệ quản trị viên.`);
+      return withLock(`lesson-att:${session.session_id}`, async () => {
+        const allowed = new Set<string>();
+        if (isCourseClass(cls)) for (const e of await openEnrollments(cls.class_id)) allowed.add(e.student_id);
+        else for (const x of await repos.students.list()) if (x.class_id === cls.class_id) allowed.add(x.student_id);
+        const marks = latestForLesson(await repos.studentAttendance.list({ fresh: true }), session.session_id);
+        for (const id of marks.keys()) allowed.add(id);
+        for (const e of input.entries) if (!allowed.has(e.studentId)) throw new ValidationError("Có học sinh không thuộc lớp này. Vui lòng tải lại trang.");
+        const ts = now.toISOString();
+        const toCreate: StudentAttendance[] = [];
+        let updated = 0;
+        for (const e of input.entries) {
+          const note = e.status === "present" ? "" : e.note;
+          const existing = marks.get(e.studentId);
+          if (!existing) {
+            toCreate.push({
+              id: newId("SAT", now.getTime()), student_id: e.studentId, class_id: cls.class_id, date: session.date,
+              status: e.status, note, marked_by: actor.staff_id, updated_at: ts, session_id: session.session_id,
+            });
+          } else if (existing.status !== e.status || existing.note !== note) {
+            await repos.studentAttendance.update(existing.id, { status: e.status, note, marked_by: actor.staff_id, updated_at: ts });
+            updated++;
+          }
+        }
+        await repos.studentAttendance.createMany(toCreate);
+        const counts = { present: 0, excused_absent: 0, unexcused_absent: 0 };
+        for (const e of input.entries) counts[e.status]++;
+        if (toCreate.length || updated)
+          await auditAdmin(repos, { entity_type: "student_attendance", entity_id: session.session_id, action: "save", old: null, new: { created: toCreate.length, updated, ...counts }, by: actor.user_id });
+        return { created: toCreate.length, updated, counts };
+      });
     },
 
     // ---- Enrollments ----

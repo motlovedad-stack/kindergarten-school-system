@@ -233,6 +233,12 @@ export const enrollmentSchema = z.object({
 
 export const enrollmentStatusSchema = z.enum(ENROLLMENT_STATUSES);
 
+/** Attendance for one lesson of a course class. */
+export const lessonAttendanceSaveSchema = z.object({
+  sessionId: z.string().min(1).max(40),
+  entries: studentAttendanceSaveSchema.shape.entries,
+});
+
 /** Parses or throws a ValidationError with a readable message and per-field errors. */
 /** Owner console: a new school and its first principal. */
 export const schoolCreateSchema = z.object({
