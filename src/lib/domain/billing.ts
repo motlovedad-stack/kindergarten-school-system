@@ -1,4 +1,11 @@
 import type { Invoice, SchoolClass, SchoolSettings, Student, StudentAttendance } from "./types";
+import type { InvoiceLine } from "./courses";
+
+/** A course line as the parent message lists it. */
+type MessageLine = Pick<InvoiceLine, "description" | "quantity" | "unit_price" | "amount" | "sessions">;
+
+/** A course-only invoice (no kindergarten class) lists only its course lines and any other fee. */
+const courseOnly = (i: Invoice, lines: MessageLine[]) => lines.length > 0 && !i.class_id;
 import { formatMoney } from "./locale";
 
 /** "2026-12" -> "2026-11" */
@@ -116,14 +123,36 @@ export function vnNumber(n: number): string {
   return new Intl.NumberFormat("vi-VN").format(Math.round(n));
 }
 
-export function zaloMessage(i: Invoice, studentName: string, className: string, instructions = ""): string {
+function vnLine(l: MessageLine): string {
+  const detail =
+    l.sessions > 0 && l.amount === 0 ? ` (tặng ${l.sessions} buổi học bù)`
+    : l.sessions > 0 ? ` (gói ${l.sessions} buổi)`
+    : l.quantity !== 1 ? ` (${l.quantity} buổi × ${vnNumber(l.unit_price)}đ)`
+    : "";
+  return `- ${l.description}: ${vnNumber(l.amount)}đ${detail}`;
+}
+
+function enLine(l: MessageLine, m: (n: number) => string): string {
+  const detail =
+    l.sessions > 0 && l.amount === 0 ? ` (${l.sessions} free make-up ${l.sessions === 1 ? "lesson" : "lessons"})`
+    : l.sessions > 0 ? ` (package of ${l.sessions} lessons)`
+    : l.quantity !== 1 ? ` (${l.quantity} lessons × ${m(l.unit_price)})`
+    : "";
+  return `- ${l.description}: ${m(l.amount)}${detail}`;
+}
+
+export function zaloMessage(i: Invoice, studentName: string, className: string, instructions = "", lines: MessageLine[] = []): string {
   const mm = `${i.billing_month.slice(5, 7)}/${i.billing_month.slice(0, 4)}`;
+  const only = courseOnly(i, lines);
   return [
     `Thông báo học phí tháng ${mm} - Bé ${studentName} (Lớp ${className}):`,
-    `- Học phí: ${vnNumber(i.tuition_fee)}đ`,
-    `- Tiền ăn (${i.meal_days_standard} ngày): ${vnNumber(i.meal_fee_total)}đ`,
-    `- Trừ tiền ăn nghỉ có phép tháng trước (${i.prev_month_excused_days} ngày): -${vnNumber(i.meal_deduction_amount)}đ`,
-    `- Phụ phí: ${vnNumber(i.other_fee)}đ${i.other_fee_note ? ` (${i.other_fee_note})` : ""}`,
+    ...(only ? [] : [
+      `- Học phí: ${vnNumber(i.tuition_fee)}đ`,
+      `- Tiền ăn (${i.meal_days_standard} ngày): ${vnNumber(i.meal_fee_total)}đ`,
+      `- Trừ tiền ăn nghỉ có phép tháng trước (${i.prev_month_excused_days} ngày): -${vnNumber(i.meal_deduction_amount)}đ`,
+    ]),
+    ...lines.map(vnLine),
+    ...(only && !i.other_fee ? [] : [`- Phụ phí: ${vnNumber(i.other_fee)}đ${i.other_fee_note ? ` (${i.other_fee_note})` : ""}`]),
     `=> TỔNG CỘNG: ${vnNumber(i.total_amount)}đ`,
     ...(instructions.trim() ? [instructions.trim()] : []),
     `Phụ huynh vui lòng chuyển khoản theo mã QR đính kèm. Xin cảm ơn!`,
@@ -131,15 +160,19 @@ export function zaloMessage(i: Invoice, studentName: string, className: string, 
 }
 
 /** The same fee notice in English, for centers outside Vietnam, with money in the center's currency. */
-export function englishFeeMessage(i: Invoice, studentName: string, className: string, currency: string, instructions = "", hasQr = true): string {
+export function englishFeeMessage(i: Invoice, studentName: string, className: string, currency: string, instructions = "", hasQr = true, lines: MessageLine[] = []): string {
   const month = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${i.billing_month}-01T00:00:00Z`));
   const m = (n: number) => formatMoney(n, currency);
+  const only = courseOnly(i, lines);
   return [
     `Fee notice for ${month} - ${studentName} (${className}):`,
-    `- Tuition: ${m(i.tuition_fee)}`,
-    `- Meals (${i.meal_days_standard} days): ${m(i.meal_fee_total)}`,
-    `- Less meals for excused absences last month (${i.prev_month_excused_days} days): -${m(i.meal_deduction_amount)}`,
-    `- Other fees: ${m(i.other_fee)}${i.other_fee_note ? ` (${i.other_fee_note})` : ""}`,
+    ...(only ? [] : [
+      `- Tuition: ${m(i.tuition_fee)}`,
+      `- Meals (${i.meal_days_standard} days): ${m(i.meal_fee_total)}`,
+      `- Less meals for excused absences last month (${i.prev_month_excused_days} days): -${m(i.meal_deduction_amount)}`,
+    ]),
+    ...lines.map((l) => enLine(l, m)),
+    ...(only && !i.other_fee ? [] : [`- Other fees: ${m(i.other_fee)}${i.other_fee_note ? ` (${i.other_fee_note})` : ""}`]),
     `=> TOTAL: ${m(i.total_amount)}`,
     ...(instructions.trim() ? [instructions.trim()] : []),
     hasQr ? "Please pay using the attached QR code. Thank you!" : "Thank you!",
@@ -153,9 +186,10 @@ export function parentMessage(
   className: string,
   settings: Pick<SchoolSettings, "country" | "currency" | "payment_instructions">,
   hasQr = true,
+  lines: MessageLine[] = [],
 ): string {
-  if (settings.country === "VN" && settings.currency === "VND") return zaloMessage(i, studentName, className, settings.payment_instructions);
-  return englishFeeMessage(i, studentName, className, settings.currency, settings.payment_instructions, hasQr);
+  if (settings.country === "VN" && settings.currency === "VND") return zaloMessage(i, studentName, className, settings.payment_instructions, lines);
+  return englishFeeMessage(i, studentName, className, settings.currency, settings.payment_instructions, hasQr, lines);
 }
 
 /**

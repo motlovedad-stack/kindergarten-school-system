@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PAYMENT_METHODS, ROLES, STUDENT_ATTENDANCE_STATUSES, STUDENT_STATUSES } from "../domain/types";
-import { COURSE_STATUSES, ENROLLMENT_STATUSES, FEE_PLANS } from "../domain/courses";
+import { COURSE_STATUSES, ENROLLMENT_STATUSES, FEE_PLANS, PAY_TYPES } from "../domain/courses";
 import { COUNTRIES, DEFAULT_COUNTRY, DEFAULT_CURRENCY, DEFAULT_TIME_ZONE, MAX_QR_IMAGE_CHARS, isKnownCurrency, isValidTimeZone } from "../domain/locale";
 import { ValidationError } from "../errors";
 import { PASSWORD_MIN_LENGTH } from "../auth/types";
@@ -35,6 +35,12 @@ export const staffCreateSchema = z.object({
   hourly_rate: z.coerce.number().int("Whole numbers only").min(0).max(10_000_000),
   start_date: optionalDate,
   profile_picture_url: z.union([z.string().trim().url().startsWith("https://", "Hãy dùng liên kết https://"), z.literal("")]).optional().default(""),
+  /** Courses only (docs/COURSES.md): how the person is paid, and their pay per lesson. Left out = kept as it is. */
+  pay_type: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.enum(PAY_TYPES).optional()),
+  session_rate: z.preprocess(
+    (v) => (v === "" || v == null ? undefined : typeof v === "string" ? Number(v.replace(/[.,\s]/g, "")) : v),
+    z.number({ error: "Số tiền không hợp lệ" }).int("Chỉ nhập số nguyên").min(0, "Không được âm").max(1_000_000_000).optional(),
+  ),
   /** Required unless the e-mail already has a login at another school (then that login is added here). */
   initial_password: z.union([passwordSchema, z.literal("")]).optional().default(""),
 });
@@ -110,6 +116,8 @@ export const settingsSchema = z.object({
   payment_instructions: z.string().trim().max(500).optional().default(""),
   // Switched on with settingsService.setCoursesEnabled; the settings form leaves it as it is.
   courses_enabled: boolish.optional().default(false),
+  // Set with settingsService.setUnexcusedUsesSession; the settings form leaves it as it is.
+  unexcused_uses_session: boolish.optional().default(true),
 });
 
 export const studentAttendanceSaveSchema = z.object({

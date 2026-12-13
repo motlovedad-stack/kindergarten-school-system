@@ -17,7 +17,7 @@ export default async function SettingsPage() {
     <>
       <PageHeader title={t("Cài đặt")} subtitle={t("Thông tin trường, tài khoản nhận học phí và quy định chấm công.")} />
       <SettingsForm s={settings} />
-      <CoursesSwitch on={settings.courses_enabled} />
+      <CoursesSwitch on={settings.courses_enabled} unexcusedUsesLesson={settings.unexcused_uses_session} />
     </>
   );
 }

@@ -7,7 +7,7 @@ import { Alert, Button, Card, Field } from "@/components/ui";
 import { StaffFields } from "../staff-fields";
 import type { Staff } from "@/lib/domain/types";
 
-export function EditStaffForm({ id, staff, canPrincipal }: { id: string; staff: Staff; canPrincipal: boolean }) {
+export function EditStaffForm({ id, staff, canPrincipal, courses = false }: { id: string; staff: Staff; canPrincipal: boolean; courses?: boolean }) {
   const t = useT();
   const [state, action, pending] = useActionState(updateStaffAction.bind(null, id), null);
   return (
@@ -15,7 +15,7 @@ export function EditStaffForm({ id, staff, canPrincipal }: { id: string; staff: 
       <form action={action} className="space-y-5">
         {state && !state.ok && <Alert>{state.error}</Alert>}
         {state?.ok && <Alert tone="green">{state.message}</Alert>}
-        <StaffFields s={staff} fields={state && !state.ok ? state.fields : undefined} canPrincipal={canPrincipal} />
+        <StaffFields s={staff} fields={state && !state.ok ? state.fields : undefined} canPrincipal={canPrincipal} courses={courses} />
         <Field label={t("Lý do thay đổi (không bắt buộc, lưu vào nhật ký)")} name="reason"><input id="reason" name="reason" className="field" maxLength={500} /></Field>
         <Button disabled={pending}>{pending ? t("Đang lưu…") : t("Lưu thay đổi")}</Button>
       </form>

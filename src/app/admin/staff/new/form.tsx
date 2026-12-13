@@ -7,7 +7,7 @@ import { createStaffAction } from "@/app/actions/admin";
 import { Alert, Button, Card, Field } from "@/components/ui";
 import { StaffFields } from "../staff-fields";
 
-export function NewStaffForm({ canPrincipal, multiSchool }: { canPrincipal: boolean; multiSchool: boolean }) {
+export function NewStaffForm({ canPrincipal, multiSchool, courses = false }: { canPrincipal: boolean; multiSchool: boolean; courses?: boolean }) {
   const t = useT();
   const [state, action, pending] = useActionState(createStaffAction, null);
   if (state?.ok)
@@ -25,7 +25,7 @@ export function NewStaffForm({ canPrincipal, multiSchool }: { canPrincipal: bool
     <Card className="max-w-3xl p-5">
       <form action={action} className="space-y-5">
         {state && !state.ok && <Alert>{state.error}</Alert>}
-        <StaffFields fields={fields} canPrincipal={canPrincipal} />
+        <StaffFields fields={fields} canPrincipal={canPrincipal} courses={courses} />
         <div className="border-t border-slate-100 pt-4">
           <Field label={t("Mật khẩu tạm")} name="initial_password" error={fields?.initial_password} hint={<>{t("Ít nhất 8 ký tự gồm chữ và số. Nhân sự phải đổi khi đăng nhập lần đầu.")}{multiSchool && <> {t("Nếu e-mail này đã có tài khoản ở trường khác, người đó dùng luôn mật khẩu hiện tại và có thể để trống ô này.")}</>}</>}>
             <input id="initial_password" name="initial_password" type="text" autoComplete="off" className="field max-w-sm" required={!multiSchool} minLength={8} maxLength={128} />
