@@ -108,3 +108,20 @@ export async function saveLessonAttendanceAction(payload: unknown) {
     return res;
   }, "Đã lưu điểm danh.");
 }
+
+/** Step 4 (fees): a per-course fee or a package of lessons, or a free make-up lesson, on the student's invoice for this month. */
+export async function chargeEnrollmentAction(id: string, kind: "fee" | "free", _prev: unknown, _form: FormData) {
+  return runAction("charge_enrollment", async () => {
+    const actor = await requireActor("billing:manage");
+    await services(actor).billing.chargeEnrollment(actor, id, kind === "free" ? "free" : "fee");
+    refresh();
+  }, kind === "free" ? "Đã tặng 1 buổi học bù." : "Đã thêm học phí vào hóa đơn tháng này.");
+}
+
+export async function setUnexcusedUsesSessionAction(on: boolean, _prev: unknown, _form: FormData) {
+  return runAction("set_unexcused_uses_session", async () => {
+    const actor = await requireActor("settings:manage");
+    await services(actor).settings.setUnexcusedUsesSession(actor, on);
+    refresh();
+  }, "Đã lưu.");
+}

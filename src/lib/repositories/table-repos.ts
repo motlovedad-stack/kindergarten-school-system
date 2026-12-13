@@ -80,6 +80,9 @@ function settingsRepo(driver: TableDriver): SettingsRepo {
         payment_qr_image: map.get("payment_qr_image") ?? "",
         payment_instructions: map.get("payment_instructions") ?? "",
         courses_enabled: (map.get("courses_enabled") ?? "").toLowerCase() === "true",
+        unexcused_uses_session: map.has("unexcused_uses_session")
+          ? map.get("unexcused_uses_session")!.toLowerCase() === "true"
+          : DEFAULT_SETTINGS.unexcused_uses_session,
       };
     },
     async save(settings) {

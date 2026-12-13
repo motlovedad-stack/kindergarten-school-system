@@ -3,11 +3,11 @@
 import { useT } from "@/components/i18n";
 import { useActionState } from "react";
 import {
-  addSessionAction, cancelSessionAction, endScheduleAction, enrollAction, generateSessionsAction, saveScheduleAction,
+  addSessionAction, cancelSessionAction, chargeEnrollmentAction, endScheduleAction, enrollAction, generateSessionsAction, saveScheduleAction,
   setEnrollmentStatusAction,
 } from "@/app/actions/courses";
 import { Button } from "@/components/ui";
-import type { ClassSchedule, EnrollmentStatus } from "@/lib/domain/courses";
+import type { ClassSchedule, EnrollmentStatus, FeePlan } from "@/lib/domain/courses";
 import { ENROLLMENT_STATUSES } from "@/lib/domain/courses";
 import { ENROLLMENT_STATUS_LABEL, WEEKDAY_LABEL } from "../labels";
 
@@ -111,7 +111,7 @@ export function EnrollForm({ classId, students, today }: { classId: string; stud
   const t = useT();
   const [state, action, pending] = useActionState(enrollAction, null);
   return (
-    <form action={action} className="grid items-end gap-2 p-4 sm:grid-cols-2 lg:grid-cols-[3fr_1.3fr_auto]">
+    <form action={action} className="grid items-end gap-2 p-4 sm:grid-cols-2 lg:grid-cols-[3fr_1.3fr_1.2fr_auto]">
       <input type="hidden" name="class_id" value={classId} />
       <label className="text-xs font-medium text-slate-600">{t("Học sinh")}
         <select name="student_id" defaultValue="" className="field mt-1" required>
@@ -120,8 +120,9 @@ export function EnrollForm({ classId, students, today }: { classId: string; stud
         </select>
       </label>
       <label className="text-xs font-medium text-slate-600">{t("Bắt đầu học từ")}<input type="date" name="start_date" defaultValue={today} className="field mt-1" /></label>
+      <label className="text-xs font-medium text-slate-600">{t("Giá riêng")}<input name="price_override" inputMode="numeric" className="field mt-1 tabular-nums" placeholder={t("Giá khóa học")} /></label>
       <Button disabled={pending}>{t("Ghi danh")}</Button>
-      <Msg state={state} span="lg:col-span-3" />
+      <Msg state={state} span="lg:col-span-4" />
     </form>
   );
 }
@@ -137,5 +138,28 @@ export function EnrollmentStatusForm({ id, status }: { id: string; status: Enrol
       <Button disabled={pending} variant="secondary" className="py-1.5 text-sm">{t("Cập nhật")}</Button>
       {state && !state.ok && <span className="text-sm text-rose-600">{state.error}</span>}
     </form>
+  );
+}
+
+/** Course fees for one student in the class (step 4): bill a per-course fee once, sell a package, give a free make-up lesson. */
+export function EnrollmentFee({ id, plan, billed, left }: { id: string; plan: FeePlan; billed: boolean; left: number | null }) {
+  const t = useT();
+  const [feeState, feeAction, feePending] = useActionState(chargeEnrollmentAction.bind(null, id, "fee"), null);
+  const [freeState, freeAction, freePending] = useActionState(chargeEnrollmentAction.bind(null, id, "free"), null);
+  if (plan !== "per_course" && plan !== "package") return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {plan === "package" && left != null && (
+        <span className={left <= 0 ? "font-semibold text-rose-700" : left <= 2 ? "font-semibold text-amber-700" : "text-slate-600"}>{t("còn {n} buổi", { n: left })}</span>
+      )}
+      {plan === "per_course" && billed ? (
+        <span className="text-slate-500">{t("Đã tính học phí")}</span>
+      ) : (
+        <form action={feeAction}><Button disabled={feePending} variant="secondary" className="py-1.5 text-sm">{plan === "package" ? t("Bán thêm gói") : t("Tính học phí khóa")}</Button></form>
+      )}
+      {plan === "package" && <form action={freeAction}><Button disabled={freePending} variant="secondary" className="py-1.5 text-sm">{t("Tặng 1 buổi bù")}</Button></form>}
+      <Msg state={feeState} />
+      <Msg state={freeState} />
+    </div>
   );
 }

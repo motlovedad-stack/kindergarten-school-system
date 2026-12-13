@@ -11,7 +11,7 @@ import type { SchoolClass } from "@/lib/domain/types";
 type Option = { id: string; name: string };
 
 /** A class group of a course. A new class opens its own page, where the timetable and students are set. */
-export function CourseClassForm({ c, courses, teachers }: { c?: SchoolClass; courses: Option[]; teachers: Option[] }) {
+export function CourseClassForm({ c, courses, teachers, showPay = false }: { c?: SchoolClass; courses: Option[]; teachers: Option[]; showPay?: boolean }) {
   const t = useT();
   const router = useRouter();
   const [state, action, pending] = useActionState(saveCourseClassAction.bind(null, c?.class_id ?? null), null);
@@ -40,7 +40,11 @@ export function CourseClassForm({ c, courses, teachers }: { c?: SchoolClass; cou
       <label className="text-xs font-medium text-slate-600">{t("Trạng thái")}
         <select name="status" defaultValue={c?.status ?? "active"} className="field mt-1"><option value="active">{t("Hoạt động")}</option><option value="inactive">{t("Ngừng")}</option></select>
       </label>
-      {c?.teacher_session_rate != null && <input type="hidden" name="teacher_session_rate" value={c.teacher_session_rate} />}
+      {showPay ? (
+        <label className="text-xs font-medium text-slate-600">{t("Lương mỗi buổi cho giáo viên lớp này")}<input name="teacher_session_rate" inputMode="numeric" defaultValue={c?.teacher_session_rate ?? ""} className="field mt-1 tabular-nums" placeholder={t("Theo lương buổi của giáo viên")} /></label>
+      ) : (
+        c?.teacher_session_rate != null && <input type="hidden" name="teacher_session_rate" value={c.teacher_session_rate} />
+      )}
       <div className="lg:col-span-4">
         <Button disabled={pending} variant={c ? "secondary" : "primary"}>{c ? t("Lưu") : t("Tạo lớp")}</Button>
         {state && !state.ok && <p className="mt-2 text-sm text-rose-600">{state.error}</p>}

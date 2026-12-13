@@ -11,8 +11,8 @@ It is done in small steps. Each one is safe on its own and the app keeps working
 | --- | --- | --- |
 | 1. Tables only (done, applied to the live database) | New tables, new columns with defaults, rules, one enrollment per current student. The app does not use them yet. | Apply the migration, with the owner's go-ahead |
 | 2. The app reads and writes them (done) | New columns move into `TABLES`, repositories and services for courses, timetable, lessons and enrollments. Hidden behind a per-school switch, off by default. | Nothing new (step 1 must be applied first) |
-| 3. Screens (this change) | Courses, timetable, taking attendance per lesson, enrolling a student in a class. Shown only when the school's switch is on. | One small rule change so course teachers can see their students and mark lessons, with the owner's go-ahead |
-| 4. Fees and pay | Invoice lines for course, package and per-lesson fees; per-lesson teacher pay. | Nothing new |
+| 3. Screens (done) | Courses, timetable, taking attendance per lesson, enrolling a student in a class. Shown only when the school's switch is on. | One small rule change so course teachers can see their students and mark lessons, with the owner's go-ahead |
+| 4. Fees and pay (this change) | Invoice lines for monthly, per-lesson, per-course and package fees; free make-up lessons; per-lesson teacher pay. Only when the school's switch is on. | Nothing new |
 
 ## Step 1: the tables
 
@@ -162,3 +162,52 @@ is deployed. Until then the screens work for principals and admins, and the swit
 Switch courses off in Settings: the screens and menu links go away and nothing else changes. To remove the
 rule change, run `supabase/rollback/20261213000000_course_teacher_rules_down.sql`. If step 1 is ever undone
 as well, run this one first, then `20261212000000_courses_down.sql`.
+
+## Step 4: fees and pay
+
+Everything here runs only when the school's courses switch is on. With it off, invoices, parent messages and
+payroll are exactly as before, even if course data is in the database. No migration: the tables from step 1
+already have `invoice_lines`, the course price fields and the staff pay fields. One new setting,
+`unexcused_uses_session`, is a row in `school_settings` (missing = on).
+
+### Fees
+
+Each student still gets one invoice a month. A kindergarten student's invoice keeps its tuition and meals; a
+student who only takes courses gets an invoice with no kindergarten class (`class_id` empty, those amounts 0).
+Each course fee is a line on that invoice (`src/lib/domain/course-fees.ts`):
+
+| Course fee plan | When it is billed | Line |
+| --- | --- | --- |
+| Monthly | By "Create this month's invoices", for every active enrollment that started by the month's end. A full month, no proration. | 1 × the price |
+| Per lesson | By the monthly run, for the lessons the student used **last month** (like the meal deduction). | lessons used × the price |
+| Per course | From the student's row on the class page ("Charge course fee"), once. | 1 × the price |
+| Package | From the student's row on the class page ("Sell another package"), as often as needed. | the price, with its number of lessons |
+
+- An enrollment's own price (`price_override`) wins over the course price. It can be set when enrolling.
+- A lesson is used when the student was present. An unexcused absence also uses one unless the school
+  turns that off in Settings. Excused absences and cancelled lessons never do.
+- Package balance = lessons on the student's live lines (package sales plus free make-up lessons) minus
+  lessons used since the enrollment started. "Give a free make-up lesson" adds a line of 0 with one lesson.
+  Students with 2 lessons left or fewer are listed on the Billing page.
+- Running the monthly run again adds only missing lines (one per enrollment) to unpaid invoices. A paid
+  invoice is never changed by it; the run reports how many it skipped. A fee from the class page refuses a
+  paid invoice (mark it unpaid first), but a free lesson may go on one because it costs nothing.
+- Course lines are not edited on the invoice. Editing an invoice keeps them in the total; a negative other
+  fee can take money off.
+- Lines on a voided invoice no longer count, for the balance or for "already billed".
+- Parent messages list each line. A course-only invoice leaves out the tuition, meal and deduction rows.
+
+### Teacher pay
+
+- Each person has a pay type: by the hour (the default, as before), per lesson, or both, and a pay per lesson.
+- A course class can set its own pay per lesson, which wins over the teacher's.
+- Payroll counts lessons marked **held** in the period, for whoever taught them: the lesson's teacher, or the
+  class teacher when the lesson names none. A substitute is paid, the usual teacher is not. Cancelled or
+  unmarked lessons are not paid.
+- Pay = hours pay (unless per lesson only) + lessons × rate (unless by the hour only). Saved payroll rows
+  also keep the number of lessons and the lesson pay.
+
+### Known limit
+
+Two servers adding lines to the same invoice at the same moment could add a line twice (the lock is per
+server). The monthly run's own duplicate check covers new invoices only.

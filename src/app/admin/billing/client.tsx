@@ -6,9 +6,12 @@ import { useRouter } from "next/navigation";
 import { editInvoiceAction, generateInvoicesAction, setInvoicePaidAction } from "@/app/actions/admin";
 import { Alert, Badge, Button, Card, EmptyState, Field } from "@/components/ui";
 import type { Invoice } from "@/lib/domain/types";
+import type { InvoiceLine } from "@/lib/domain/courses";
 import { currencyLabel, formatMoney } from "@/lib/domain/locale";
 
-export type BillingItem = Invoice & { studentName: string; className: string; parentPhone: string; memo: string; qrUrl: string | null; message: string };
+export type BillingItem = Invoice & { studentName: string; className: string; parentPhone: string; memo: string; qrUrl: string | null; message: string; lines: InvoiceLine[] };
+
+const coursesTotal = (i: BillingItem) => i.lines.reduce((s, l) => s + l.amount, 0);
 
 /** How this center is paid: its currency, and its own QR picture and instructions when it doesn't use VietQR. */
 export interface PaySettings {
@@ -31,9 +34,11 @@ export function GenerateButton({ month, label, missing }: { month: string; label
     const res = await generateInvoicesAction(month).catch(() => ({ ok: false as const, error: t("Không kết nối được máy chủ.") }));
     setBusy(false);
     if (res.ok && res.data) {
-      const d = res.data as { created: number; skippedExisting: number; skippedNoClass: string[] };
+      const d = res.data as { created: number; skippedExisting: number; skippedNoClass: string[]; linesAdded?: number; skippedPaid?: number };
       const parts = [t("Đã tạo {n} hóa đơn mới", { n: d.created })];
       if (d.skippedExisting) parts.push(t("bỏ qua {n} bé đã có hóa đơn", { n: d.skippedExisting }));
+      if (d.linesAdded) parts.push(t("thêm {n} dòng học phí khóa học", { n: d.linesAdded }));
+      if (d.skippedPaid) parts.push(t("{n} hóa đơn đã đóng nên không thêm học phí khóa học", { n: d.skippedPaid }));
       let text = parts.join(", ");
       if (d.skippedNoClass.length) text += ". " + t("Chưa xếp lớp: {names}", { names: d.skippedNoClass.join(", ") });
       setMsg({ ok: true, text: text + "." });
@@ -75,7 +80,7 @@ export function BillingTable({ items, emptyText, pay }: { items: BillingItem[]; 
                   <td className="whitespace-nowrap text-right tabular-nums">{money(i.tuition_fee)}</td>
                   <td className="whitespace-nowrap text-right tabular-nums">{money(i.meal_fee_total)}<div className="text-xs text-slate-500">{t("{n} ngày", { n: i.meal_days_standard })}</div></td>
                   <td className="whitespace-nowrap text-right tabular-nums">{i.meal_deduction_amount ? `-${money(i.meal_deduction_amount)}` : money(0)}<div className="text-xs text-slate-500">({t("{n} ngày", { n: i.prev_month_excused_days })})</div></td>
-                  <td className="whitespace-nowrap text-right font-semibold tabular-nums">{money(i.total_amount)}{i.other_fee ? <div className="text-xs font-normal text-slate-500">{t("gồm phụ phí {v}", { v: money(i.other_fee) })}</div> : null}</td>
+                  <td className="whitespace-nowrap text-right font-semibold tabular-nums">{money(i.total_amount)}{i.other_fee ? <div className="text-xs font-normal text-slate-500">{t("gồm phụ phí {v}", { v: money(i.other_fee) })}</div> : null}{i.lines.length ? <div className="text-xs font-normal text-slate-500">{t("gồm học phí khóa học {v}", { v: money(coursesTotal(i)) })}</div> : null}</td>
                   <td><StatusBadge i={i} /></td>
                   <td><Actions i={i} onNotice={() => setNotice(i)} onEdit={() => setEditing(i)} /></td>
                 </tr>
@@ -98,6 +103,7 @@ export function BillingTable({ items, emptyText, pay }: { items: BillingItem[]; 
                 <span className="text-slate-500">{t("Tiền ăn ({n} ngày)", { n: i.meal_days_standard })}</span><span className="text-right tabular-nums">{money(i.meal_fee_total)}</span>
                 <span className="text-slate-500">{t("Trừ ăn ({n} ngày)", { n: i.prev_month_excused_days })}</span><span className="text-right tabular-nums">-{money(i.meal_deduction_amount)}</span>
                 {i.other_fee ? <><span className="text-slate-500">{t("Phụ phí")}</span><span className="text-right tabular-nums">{money(i.other_fee)}</span></> : null}
+                {i.lines.map((l) => <span key={l.line_id} className="contents"><span className="text-slate-500">{l.description}</span><span className="text-right tabular-nums">{money(l.amount)}</span></span>)}
                 <span className="font-semibold">{t("Tổng phải thu")}</span><span className="text-right font-bold tabular-nums">{money(i.total_amount)}</span>
               </div>
               <div className="mt-3"><Actions i={i} onNotice={() => setNotice(i)} onEdit={() => setEditing(i)} /></div>
@@ -239,6 +245,7 @@ function EditModal({ i, pay, onClose }: { i: BillingItem; pay: PaySettings; onCl
         <Field label={t("Ghi chú phụ phí")} name="other_fee_note"><input id="other_fee_note" name="other_fee_note" defaultValue={i.other_fee_note} className="field" maxLength={200} placeholder={t("Ví dụ: Đồng phục, học năng khiếu")} /></Field>
         <Field label={t("Lý do điều chỉnh (lưu vào nhật ký)")} name="reason"><input id="reason" name="reason" className="field" maxLength={500} /></Field>
         <p className="text-xs text-slate-500">{t("Tiền ăn/ngày: {v}. Tổng sẽ được tính lại tự động.", { v: formatMoney(i.meal_fee_per_day, pay.currency) })}</p>
+        {i.lines.length > 0 && <p className="text-xs text-slate-500">{t("Học phí khóa học {v} vẫn nằm trong tổng. Muốn giảm, hãy nhập phụ phí âm.", { v: formatMoney(coursesTotal(i), pay.currency) })}</p>}
         <Button disabled={pending} className="w-full">{pending ? t("Đang lưu…") : t("Lưu")}</Button>
       </form>
     </Modal>

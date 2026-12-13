@@ -4,13 +4,15 @@ import { getT } from "@/lib/i18n/server";
 import { requirePageActor, schoolLocale, services } from "@/lib/session";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { addDays, schoolDate } from "@/lib/domain/time";
+import { formatMoney } from "@/lib/domain/locale";
 import { NotFoundError } from "@/lib/repositories/driver";
 import { ValidationError } from "@/lib/errors";
 import { isoWeekday } from "@/lib/services/course-service";
 import { CourseClassForm } from "../class-form";
 import { CoursesOff } from "../off";
 import { ENROLLMENT_STATUS_LABEL, SESSION_STATUS_LABEL, SESSION_STATUS_TONE, WEEKDAY_LABEL } from "../labels";
-import { AddLessonForm, CancelLesson, EndSchedule, EnrollForm, EnrollmentStatusForm, GenerateForm, ScheduleRow } from "./parts";
+import { AddLessonForm, CancelLesson, EndSchedule, EnrollForm, EnrollmentFee, EnrollmentStatusForm, GenerateForm, ScheduleRow } from "./parts";
+import { can } from "@/lib/domain/permissions";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -34,7 +36,7 @@ export default async function CourseClassPage({ params }: { params: Promise<{ cl
     throw e;
   }
   const { cls, course } = found;
-  const { timeZone } = await schoolLocale(actor.school_id);
+  const { timeZone, currency } = await schoolLocale(actor.school_id);
   const today = schoolDate(new Date(), timeZone);
   const [courses, staff, slots, roster, lessons, students] = await Promise.all([
     svc.courses.listCourses(actor),
@@ -44,6 +46,8 @@ export default async function CourseClassPage({ params }: { params: Promise<{ cl
     svc.courses.timetable(actor, addDays(today, -7), addDays(today, UPCOMING_DAYS), { classId }),
     svc.repos.students.list(),
   ]);
+  // Course fees (step 4): only for people who manage billing.
+  const fees = can(actor.role, "billing:manage") ? await svc.billing.enrollmentFees(actor, classId) : null;
   const teachers = staff.filter((s) => s.employment_status === "active").map((s) => ({ id: s.staff_id, name: s.full_name }));
   const staffName = new Map(staff.map((s) => [s.staff_id, s.full_name]));
   const courseOptions = courses.filter((c) => c.status === "active" || c.course_id === cls.course_id).map((c) => ({ id: c.course_id, name: c.name }));
@@ -120,6 +124,10 @@ export default async function CourseClassPage({ params }: { params: Promise<{ cl
             <span className="min-w-48 font-medium text-slate-900">{r.student.full_name}</span>
             <span className="text-slate-500">{r.enrollment?.start_date ? t("từ {d}", { d: r.enrollment.start_date }) : ""}</span>
             {r.enrollment && <Badge tone={r.enrollment.status === "active" ? "green" : "amber"}>{t(ENROLLMENT_STATUS_LABEL[r.enrollment.status])}</Badge>}
+            {r.enrollment && r.enrollment.price_override != null && <span className="text-slate-500">{t("giá riêng {v}", { v: formatMoney(r.enrollment.price_override, currency) })}</span>}
+            {r.enrollment && fees && course && (
+              <EnrollmentFee id={r.enrollment.enrollment_id} plan={course.fee_plan} billed={fees.get(r.enrollment.enrollment_id)?.billed ?? false} left={fees.get(r.enrollment.enrollment_id)?.balance?.left ?? null} />
+            )}
             {r.enrollment && <span className="ml-auto"><EnrollmentStatusForm id={r.enrollment.enrollment_id} status={r.enrollment.status} /></span>}
           </div>
         ))}
@@ -131,7 +139,7 @@ export default async function CourseClassPage({ params }: { params: Promise<{ cl
 
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{t("Thông tin lớp")}</h2>
       <Card>
-        <CourseClassForm c={cls} courses={courseOptions} teachers={teachers} />
+        <CourseClassForm c={cls} courses={courseOptions} teachers={teachers} showPay={can(actor.role, "payroll:view")} />
       </Card>
     </>
   );

@@ -4,7 +4,7 @@ import { useT } from "@/components/i18n";
 import { Field } from "@/components/ui";
 import type { Staff } from "@/lib/domain/types";
 
-export function StaffFields({ s, fields, canPrincipal }: { s?: Partial<Staff>; fields?: Record<string, string>; canPrincipal: boolean }) {
+export function StaffFields({ s, fields, canPrincipal, courses = false }: { s?: Partial<Staff>; fields?: Record<string, string>; canPrincipal: boolean; courses?: boolean }) {
   const t = useT();
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -21,6 +21,18 @@ export function StaffFields({ s, fields, canPrincipal }: { s?: Partial<Staff>; f
         </select>
       </Field>
       <Field label={t("Lương theo giờ (đ)")} name="hourly_rate" error={fields?.hourly_rate}><input id="hourly_rate" type="number" inputMode="numeric" min={0} step={1000} name="hourly_rate" defaultValue={s?.hourly_rate ?? 0} className="field" required /></Field>
+      {courses && (
+        <>
+          <Field label={t("Cách tính lương")} name="pay_type" error={fields?.pay_type}>
+            <select id="pay_type" name="pay_type" defaultValue={s?.pay_type ?? "hourly"} className="field">
+              <option value="hourly">{t("Theo giờ")}</option>
+              <option value="per_session">{t("Theo buổi dạy")}</option>
+              <option value="both">{t("Theo giờ và theo buổi dạy")}</option>
+            </select>
+          </Field>
+          <Field label={t("Lương mỗi buổi dạy")} name="session_rate" error={fields?.session_rate} hint={t("Lớp có lương buổi riêng thì dùng lương của lớp.")}><input id="session_rate" type="number" inputMode="numeric" min={0} step={1000} name="session_rate" defaultValue={s?.session_rate ?? 0} className="field" /></Field>
+        </>
+      )}
       <Field label={t("Ngày bắt đầu làm")} name="start_date" error={fields?.start_date}><input id="start_date" type="date" name="start_date" defaultValue={s?.start_date} className="field" /></Field>
       <Field label={t("Link ảnh đại diện (không bắt buộc)")} name="profile_picture_url" error={fields?.profile_picture_url}><input id="profile_picture_url" type="url" name="profile_picture_url" defaultValue={s?.profile_picture_url} className="field" placeholder="https://…" /></Field>
     </div>

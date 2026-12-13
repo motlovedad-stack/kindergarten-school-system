@@ -33,10 +33,14 @@ export function payrollService(repos: Repositories) {
     async preview(actor: Actor, from: string, to: string, includeInactive = true) {
       assertCan(actor, "payroll:view");
       const range = parse(dateRangeSchema, { from, to });
-      const [staff, records] = await Promise.all([repos.staff.list(), repos.attendance.listByDateRange(range.from, range.to)]);
+      const [staff, records, settings] = await Promise.all([repos.staff.list(), repos.attendance.listByDateRange(range.from, range.to), repos.settings.get()]);
       const relevant = staff.filter((s) => includeInactive || s.employment_status === "active");
-      return buildPayroll(relevant, records, range.from, range.to)
-        .filter((l) => l.staff.employment_status === "active" || l.hours.totalMinutes > 0 || l.hours.pendingRecords > 0)
+      // Lessons taught count only when the school has courses switched on (docs/COURSES.md, step 4).
+      const lessons = settings.courses_enabled
+        ? { sessions: (await repos.classSessions.list()).filter((x) => x.date >= range.from && x.date <= range.to), classes: await repos.classes.list() }
+        : undefined;
+      return buildPayroll(relevant, records, range.from, range.to, lessons)
+        .filter((l) => l.staff.employment_status === "active" || l.hours.totalMinutes > 0 || l.hours.pendingRecords > 0 || l.sessionsCount > 0)
         .sort((a, b) => a.staff.full_name.localeCompare(b.staff.full_name));
     },
 
@@ -45,6 +49,7 @@ export function payrollService(repos: Repositories) {
       assertCan(actor, "payroll:view");
       const lines = await this.preview(actor, from, to);
       if (!lines.length) throw new ValidationError("Không có nhân sự nào có giờ công trong kỳ này.");
+      const courses = (await repos.settings.get()).courses_enabled;
       const at = new Date().toISOString();
       const rows: PayrollSummary[] = lines.map((l) => ({
         payroll_id: newId(ID_PREFIX.payroll),
@@ -58,6 +63,7 @@ export function payrollService(repos: Repositories) {
         approval_status: "draft",
         generated_by: actor.user_id,
         generated_at: at,
+        ...(courses ? { sessions_count: l.sessionsCount, session_pay: l.sessionPay } : {}),
       }));
       await repos.payroll.createMany(rows);
       await auditAdmin(repos, { entity_type: "payroll", entity_id: `${from}..${to}`, action: "generate", old: null, new: { rows: rows.length }, by: actor.user_id });

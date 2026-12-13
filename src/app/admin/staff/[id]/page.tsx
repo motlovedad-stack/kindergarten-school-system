@@ -28,6 +28,7 @@ export default async function EditStaffPage({ params }: { params: Promise<{ id: 
   const canPrincipal = can(actor.role, "staff:manage_principal");
   const locked = s.role === "principal" && !canPrincipal;
   const { account, ...staff } = s;
+  const courses = await services(actor).courses.enabled();
   return (
     <>
       <PageHeader
@@ -39,7 +40,7 @@ export default async function EditStaffPage({ params }: { params: Promise<{ id: 
         <p className="text-sm text-slate-600">{t("Chỉ hiệu trưởng mới sửa được tài khoản hiệu trưởng.")}</p>
       ) : (
         <div className="grid gap-6 xl:grid-cols-3">
-          <div className="xl:col-span-2"><EditStaffForm id={s.staff_id} staff={staff} canPrincipal={canPrincipal} /></div>
+          <div className="xl:col-span-2"><EditStaffForm id={s.staff_id} staff={staff} canPrincipal={canPrincipal} courses={courses} /></div>
           <div className="space-y-6">
             {s.staff_id !== actor.staff_id && <StatusForm id={s.staff_id} active={s.employment_status === "active"} />}
             {account && <ResetPasswordForm id={s.staff_id} />}

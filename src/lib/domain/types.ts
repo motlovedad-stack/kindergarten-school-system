@@ -239,6 +239,8 @@ export interface SchoolSettings {
   payment_instructions: string;
   /** Courses, timetable and enrollments (docs/COURSES.md). Off until the centre switches it on. */
   courses_enabled: boolean;
+  /** Courses: does an unexcused absence use up a lesson of a package or a per-lesson fee? Present always does, excused never. */
+  unexcused_uses_session: boolean;
 }
 
 export const PAYMENT_METHODS = ["vietqr", "own_qr"] as const;
@@ -265,6 +267,7 @@ export const DEFAULT_SETTINGS: SchoolSettings = {
   payment_qr_image: "",
   payment_instructions: "",
   courses_enabled: false,
+  unexcused_uses_session: true,
 };
 
 /** One GPS reading as reported by the browser. All fields optional: permission may be denied. */

@@ -97,6 +97,8 @@ export function staffService(repos: Repositories, auth: AuthProvider, dir: Direc
         hourly_rate: input.hourly_rate,
         start_date: input.start_date,
         profile_picture_url: input.profile_picture_url,
+        ...(input.pay_type ? { pay_type: input.pay_type } : {}),
+        ...(input.session_rate != null ? { session_rate: input.session_rate } : {}),
         created_at: ts,
         updated_at: ts,
       };
@@ -153,7 +155,9 @@ export function staffService(repos: Repositories, auth: AuthProvider, dir: Direc
         if (Object.keys(du.new).length)
           await auditAdmin(repos, { entity_type: "user", entity_id: account.user_id, action: "update", old: du.old, new: du.new, by: actor.user_id, reason });
       }
-      const updated = await repos.staff.update(staffId, { ...input, updated_at: ts });
+      // Pay fields the form left out (courses switched off) keep their stored values.
+      const patch = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) as Partial<Staff>;
+      const updated = await repos.staff.update(staffId, { ...patch, updated_at: ts });
       const d = diff(current, updated);
       if (Object.keys(d.new).length)
         await auditAdmin(repos, { entity_type: "staff", entity_id: staffId, action: "update", old: d.old, new: d.new, by: actor.user_id, reason });
